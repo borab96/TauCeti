@@ -1,0 +1,373 @@
+name: Weekly research
+# Fork-only adapter for TauCetiProject/TauCetiTools .github/workflows/ci.yml
+# at 69f42168f5db321888d1a9e27229360f97829dcd (Apache-2.0, see LICENSE).
+# Changes: stage a two-parent commit within this branch's history,
+# run the build job against that exact commit on hosted Linux and omit publication.
+# There is no cron trigger. The OpenAI cloud task is the only scheduler.
+on:
+  push:
+    branches: [automation/weekly-research]
+
+permissions: {}
+concurrency:
+  group: weekly-research
+  cancel-in-progress: false
+
+env:
+  MATHLIB_CACHE_DEBUG_USE_LEGACY: ${{ vars.MATHLIB_CACHE_DEBUG_USE_LEGACY }}
+
+jobs:
+  prepare:
+    if: github.repository == 'borab96/TauCeti' && github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    outputs:
+      base: ${{ steps.merge.outputs.base }}
+      candidate: ${{ steps.merge.outputs.candidate }}
+    steps:
+      # Use bare Git plumbing only. No checkout, project scripts, actions, or PR code.
+      - name: Check the request against the live refs and compute a clean merge
+        id: merge
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init -q --bare scratch.git
+          cd scratch.git
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git config remote.origin.promisor true
+          git config remote.origin.partialclonefilter blob:none
+          git fetch --quiet --no-tags --filter=blob:none origin \
+            refs/heads/automation/weekly-research:refs/heads/request \
+            refs/heads/research:refs/heads/research refs/heads/main:refs/heads/main
+          test "$(git rev-parse request)" = "$GITHUB_SHA"
+          base=$(git rev-parse research)
+          source=$(git rev-parse main)
+          read -r want_base want_source ticket extra < <(git show request:request.txt)
+          if [[ "$want_base" != "$base" || "$want_source" != "$source" ]]; then
+            echo "::error::The branch tips changed. A new request is required."
+            exit 1
+          fi
+          [[ "$ticket" =~ ^[a-zA-Z0-9_-]+$ && -z "$extra" ]]
+          if git merge-base --is-ancestor "$source" "$base"; then
+            echo "No new commits to test"
+            exit 0
+          fi
+          if git merge-base --is-ancestor "$base" "$source"; then
+            echo "::error::A fast-forward must use the existing main checks."
+            exit 1
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          tree=$(git merge-tree --write-tree "$base" "$source") || {
+            echo "::error::Cannot merge main cleanly into research"
+            exit 1
+          }
+          [[ "$tree" =~ ^[0-9a-f]{40}$ ]]
+          candidate=$(git commit-tree "$tree" -p "$base" -p "$source" -m 'Merge main into research')
+          # Keep the candidate reachable as a second parent. The controller tree
+          # remains identical. Only the cloud task can promote a tested candidate.
+          git commit-tree 'request^{tree}' -p "$GITHUB_SHA" -p "$candidate" \
+            -m "Stage candidate $candidate for testing" > ../receipt
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "candidate=$candidate" >> "$GITHUB_OUTPUT"
+      - name: Record the candidate on the controller branch only
+        if: steps.merge.outputs.candidate != ''
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          receipt=$(cat receipt)
+          [[ "$receipt" =~ ^[0-9a-f]{40}$ ]]
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -C scratch.git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push origin "$receipt:refs/heads/automation/weekly-research"
+
+  build:
+    name: build ${{ needs.prepare.outputs.candidate }}
+    needs: prepare
+    if: needs.prepare.outputs.candidate != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      # We expect the 262k default to be relevant at around 10m LOC, and this raised limit to be relevant at around 40m LOC.
+      - name: Raise vm.max_map_count
+        run: |
+          target=1048576
+          if [ "$(cat /proc/sys/vm/max_map_count)" -lt "$target" ]; then
+            sudo -n sysctl -w vm.max_map_count="$target" >/dev/null 2>&1 \
+              || sysctl -w vm.max_map_count="$target" >/dev/null 2>&1 || true
+          fi
+          now="$(cat /proc/sys/vm/max_map_count)"
+          echo "vm.max_map_count=$now"
+          [ "$now" -ge "$target" ] || echo "::warning::vm.max_map_count is $now, below $target"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.candidate }}
+          # This job elaborates every TauCeti module, and Lean runs code at elaboration time.
+          # Without this, checkout leaves an http.extraheader carrying GITHUB_TOKEN in the
+          # workspace .git/config for the whole job, within reach of that code. Nothing here
+          # needs it: no step calls the GitHub API or pushes, `lake exe cache get` talks to
+          # Mathlib's own server, scripts/lake-cache-get.sh does anonymous GETs, and
+          # `lake cache get` reads the local revision from .git without authenticating.
+          persist-credentials: false
+          # The immutable push base must be present for the complete local scope diff.
+          # Bors batches can contain 128 commits, already exceeding the old depth of
+          # 100. Full history also supports cache ancestor lookup without another fetch.
+          fetch-depth: 0
+      - name: Verify the checked-out revision
+        run: test "$(git rev-parse HEAD)" = "${{ needs.prepare.outputs.candidate }}"
+
+      # Use the revision from which this build job was adapted.
+      - name: Check out the shared tools
+        uses: actions/checkout@v4
+        with:
+          repository: TauCetiProject/TauCetiTools
+          ref: 69f42168f5db321888d1a9e27229360f97829dcd
+          path: .tauceti-tools
+          persist-credentials: false
+      - name: Prepare pinned shared tools
+        uses: ./.tauceti-tools/.github/actions/setup
+        with:
+          tools-repository: TauCetiProject/TauCetiTools
+          project-directory: .
+      # Prevent library imports from inheriting sorried roadmap/review declarations.
+      - name: Import-boundary guard (TauCeti/ and TauCeti.lean ⊬ roadmap/review)
+        env:
+          LEAN_ROOT: TauCeti
+          ROADMAP_DIR: TauCetiRoadmap
+        run: |
+          if grep -rIn -E "^[[:space:]]*import[[:space:]]+($ROADMAP_DIR|TauCetiReview)\\b" "$LEAN_ROOT/" "$LEAN_ROOT.lean"; then
+            echo "::error::$LEAN_ROOT/ and $LEAN_ROOT.lean must not import $ROADMAP_DIR or TauCetiReview"
+            exit 1
+          fi
+
+      # Option overrides, heartbeat instrumentation, and explicit metaprogramming are forbidden.
+      # This cheap scan ignores comments without double quotes, conservatively includes
+      # strings and names, and never elaborates code.
+      - name: Reject option overrides and metaprogramming (allow local macros)
+        env:
+          LEAN_ROOT: TauCeti
+        run: |
+          python3 scripts/check_source_options.py "$LEAN_ROOT/" "$LEAN_ROOT.lean"
+
+      # Restore only Mathlib's compressed, content-addressed `.ltar` download store. This is
+      # deliberately narrower than a cache of the whole multi-gigabyte `./.lake` tree: `lake exe
+      # cache get` remains authoritative, locally selects and unpacks the linked hashes, and
+      # downloads anything this best-effort snapshot does not contain. The exact key makes a
+      # repeated pin cheap; the same-toolchain prefix lets a new Mathlib pin reuse unchanged
+      # blobs. The local action credits the corresponding Mathlib design and owns the shared key
+      # namespace. Bump its `mathlib-ltar-v1` token if an incompatible or poisoned immutable entry
+      # must be abandoned.
+      - name: Restore Mathlib's compressed download cache
+        id: mathlib_ltar_restore
+        uses: ./.tauceti-tools/.github/actions/restore-mathlib-ltars
+        with:
+          project-dir: .
+
+      # Install elan from a pinned leanprover/elan release, verified by SHA-256, then install the
+      # toolchain `lean-toolchain` names. This replaces leanprover/lean-action, which resolved
+      # from a floating major tag and installed elan by piping an unpinned installer to `sh`; with
+      # its build, test, lint and cache inputs all off, toolchain setup was all it did here. The
+      # Mathlib fetch stays an explicit step below so a failed normal fetch can be retried with
+      # `get!`, which force-downloads and unpacks every linked file instead of trusting a possibly
+      # malformed restored `.ltar`. scripts/test_elan_pin.py keeps the copies of the pin honest.
+      - name: Install elan (pinned + checksum) and the toolchain
+        env:
+          ELAN_SHA256: df0b2b3a439961ffcbb3985214365ffe40f49bc871df04dff268c7d8e21ca8b2
+          ELAN_VER: v4.2.3
+        run: |
+          if ! curl --fail --retry 3 --retry-all-errors --connect-timeout 15 --max-time 60 -sSL -H "Accept: application/octet-stream" \
+            "https://github.com/leanprover/elan/releases/download/${ELAN_VER}/elan-x86_64-unknown-linux-gnu.tar.gz?download=1" -o elan.tar.gz; then
+            curl --fail --retry 3 --retry-all-errors --connect-timeout 15 --max-time 60 -sSL -H "Accept: application/octet-stream" \
+              "https://api.github.com/repos/leanprover/elan/releases/assets/441516216" -o elan.tar.gz
+          fi
+          echo "${ELAN_SHA256}  elan.tar.gz" | sha256sum -c -
+          tar -xzf elan.tar.gz elan-init
+          ./elan-init -y --default-toolchain none
+          rm -f elan.tar.gz elan-init
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.elan/bin:$PATH"
+          elan toolchain install "$(cat lean-toolchain)"
+          lean --version
+          lake --version
+
+      - name: Fetch Mathlib oleans, retrying with a forced full refetch
+        run: |
+          if ! lake exe cache get; then
+            echo "::warning::lake exe cache get failed; forcing a full refetch"
+            lake exe cache get!
+          fi
+
+      # Publish only official Mathlib downloads before TauCeti source executes, so a cold
+      # root compilation cannot delay warming for other jobs. PR builds remain restore-only.
+      # GitHub cache keys are immutable; an exact restore needs no redundant save, while a
+      # prefix restore is extended with the newly downloaded hashes under the exact current key.
+      # Pruning is essential: without it, every prefix restore would carry all old pins forward
+      # and each immutable snapshot would grow monotonically. If pruning itself breaks, leave main
+      # green but skip publication rather than saving an unbounded snapshot.
+      - name: Prune Mathlib's download cache to the current pin
+        id: mathlib_ltar_prune
+        if: ${{ steps.mathlib_ltar_restore.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        run: lake exe cache clean
+
+      - name: Save Mathlib's compressed download cache
+        if: ${{ steps.mathlib_ltar_restore.outputs.cache-hit != 'true' && steps.mathlib_ltar_prune.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.mathlib_ltar_restore.outputs.cache-path }}
+          key: ${{ steps.mathlib_ltar_restore.outputs.cache-primary-key }}
+
+      # Main checks from fresh parsing; only PRs consume cached parsing context.
+      # Generate and publish before any candidate Lean code executes. Bump the v1 key
+      # in both workflows to abandon a bad cache snapshot.
+      - name: Dot-notation namespace lint (Mathlib type namespaces stay at root)
+        run: |
+          rm -rf .ci-dot-notation-context
+          python3 scripts/lint-dot-notation.py --context-cache ".ci-dot-notation-context/context.json"
+
+      - name: Save main's dot-notation parsing context
+        if: github.ref_name == github.event.repository.default_branch
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .ci-dot-notation-context
+          key: dot-notation-context-v1-${{ hashFiles('scripts/lean_source.py') }}-${{ needs.prepare.outputs.candidate }}
+
+      # --- Lake artifact-cache restore (dormant until configured) --------------------
+      # Restore TauCeti's OWN oleans before building, exactly as pr-build.yml does. Without
+      # this, the post-merge run recompiled the whole library from scratch on every push,
+      # spending about 49 minutes to reproduce oleans the merge-queue build had produced
+      # minutes earlier. Because the publisher is serialized, that capped publication at
+      # roughly one snapshot an hour while several commits an hour were landing, and the
+      # permanently stale snapshot is what pushed merge-queue builds onto the roughly
+      # 55 minute cold-cache path.
+      # No-op until the LAKE_CACHE_*_PUBLIC repo variables are set, as on the consuming side.
+      - name: Configure the Lake artifact cache (no-op unless the public endpoints are set)
+        env:
+          PUBLIC_ARTIFACT_ENDPOINT: ${{ vars.LAKE_CACHE_ARTIFACT_ENDPOINT_PUBLIC }}
+          PUBLIC_REVISION_ENDPOINT: ${{ vars.LAKE_CACHE_REVISION_ENDPOINT_PUBLIC }}
+        run: |
+          if [ -n "$PUBLIC_ARTIFACT_ENDPOINT" ] && [ -n "$PUBLIC_REVISION_ENDPOINT" ]; then
+            {
+              echo "LAKE_CACHE_DIR=$GITHUB_WORKSPACE/.lake/cache"
+              echo "LAKE_ARTIFACT_CACHE=true"
+              echo "LAKE_RESTORE_ARTIFACTS=true"
+              echo "TAUCETI_CACHE_ENABLED=1"
+            } >> "$GITHUB_ENV"
+            echo "::notice::Lake artifact cache enabled — restoring TauCeti's oleans and building incrementally"
+          else
+            echo "::notice::Lake artifact cache not configured — building TauCeti/ from scratch (set the LAKE_CACHE_*_PUBLIC repo variables to enable)"
+          fi
+
+      # Anonymous GETs from the PUBLIC read host, the same trusted, publisher-built data
+      # pr-build restores. The shared script retains hash-verified artifacts between attempts,
+      # then discards the partial cache only if every attempt remains incomplete; see its header.
+      #
+      # What this does NOT establish: that a restored module matches what a compile of the
+      # checked-out source would produce. Lake keys artifacts by an input hash that is a single
+      # UInt64 and explicitly not cryptographic (Lake/Build/Trace.lean carries a TODO to replace
+      # it), so content addressing is a deduplication scheme here, not an integrity guarantee.
+      # Restoring on main also gives up main's former role as the one build that took nothing on
+      # faith. nightly-verify.yml reinstates it on a daily cadence: it rebuilds from source with the
+      # cache off and compares the resulting oleans byte for byte against a cache-restored build of
+      # the same commit. That is a detector, not an equivalent guarantee, and its own header spells
+      # out the exposure window it leaves. The two are a pair; do not enable this restore without
+      # that nightly running.
+      - name: Fetch TauCeti's own oleans from the Lake cache
+        if: ${{ env.TAUCETI_CACHE_ENABLED == '1' }}
+        env:
+          # Passed under non-LAKE_ names so Lake never sees the deprecated endpoint
+          # environment variables; the script hands it the endpoints through a `--service` config.
+          PUBLIC_ARTIFACT_ENDPOINT: ${{ vars.LAKE_CACHE_ARTIFACT_ENDPOINT_PUBLIC }}
+          PUBLIC_REVISION_ENDPOINT: ${{ vars.LAKE_CACHE_REVISION_ENDPOINT_PUBLIC }}
+        run: bash scripts/lake-cache-get.sh .
+
+      - name: Audit import headers against the complete source inventory
+        run: python3 scripts/check-imports.py
+
+      # Main-push builds, like the sandboxed PR build in pr-build.yml, use Lake's stock per-module
+      # restoration, one `leantar` process per cached module. Since
+      # https://github.com/leanprover/lean4/pull/16418 (libuv process spawning, in v4.37.0-rc1) Lake
+      # no longer forks itself for each one, so the per-module cost is small.
+      - name: Build
+        env:
+          # Restore only from the locally-populated $LAKE_CACHE_DIR the earlier fetch step filled;
+          # never let the build itself reach a remote cache service. Same rule as the
+          # sandboxed build in pr-build.yml and as the publish step below.
+          LAKE_NO_CACHE: "true"
+          # Stock restoration runs about one leantar per CPU at once; cap each one's rayon pool,
+          # as sandbox-build.sh does, so a large runner does not start thousands of threads.
+          RAYON_NUM_THREADS: "4"
+          S3_ARTIFACT_ENDPOINT: ${{ vars.LAKE_CACHE_ARTIFACT_ENDPOINT }}
+          S3_REVISION_ENDPOINT: ${{ vars.LAKE_CACHE_REVISION_ENDPOINT }}
+        run: |
+          # leantar 0.1.21 (Lean v4.37.0-rc1) needs about 11 MiB of stack to unpack
+          # TauCeti.Algebra.Lie.F4.ModularLattice and exits 139 at the default 8 MiB. Lake's stock
+          # restoration unpacks it on leantar's main thread, and `-o` packs it here too (about
+          # 14 MiB), so raise the rlimit, as sandbox-build.sh and api-docs.yml do.
+          ulimit -s unlimited 2>/dev/null || ulimit -s "$(ulimit -H -s)" 2>/dev/null || true
+          echo "stack limit for the build: $(ulimit -s)"
+          lake_build_flags=()
+          if [ -n "$S3_ARTIFACT_ENDPOINT" ] && [ -n "$S3_REVISION_ENDPOINT" ]; then
+            export LAKE_ARTIFACT_CACHE=true LAKE_RESTORE_ARTIFACTS=true
+            lake_build_flags+=(--rehash -o .lake/outputs.jsonl)
+          fi
+          lake build "${lake_build_flags[@]}"
+
+      # The same shared checks as trusted PR builds, compiled from merged main's sources.
+      - name: Shared ownership and axiom audits
+        run: |
+          bash scripts/build-audit-driver.sh . scripts "$RUNNER_TEMP/audit-driver"
+          lake env "$RUNNER_TEMP/audit-driver/audit-driver"
+
+      # Read compiled module flags with the canonical direct-artifact checker.
+      - name: Module-system audit (every TauCeti file opts into module)
+        env:
+          LAKE_NO_CACHE: "true"
+        run: lake exe module-system
+
+      # Environment lint. A compiled driver (scripts/LintEnvDriver.lean) imports the TauCeti/
+      # modules in scope and runs Mathlib's default `#lint` set minus docBlame (simpNF,
+      # checkType, synTaut, ...) plus a module-system-reliable docstring scan (the
+      # docBlame linter is blind across module boundaries; see the script header),
+      # comparing linter-qualified violations against the grandfathered baseline in
+      # scripts/lint-baseline.txt: new violations fail, fixed baseline entries print
+      # a ratchet reminder. `@[nolint <linter>]` applications must be accounted for
+      # in scripts/lint-nolints-allowlist.txt, per (linter, declaration) pair.
+      # PR-time enforcement runs inside the
+      # bwrap sandbox in pr-build.yml (this lint executes the linted code); this
+      # post-merge run is the health check on main, like the audits above.
+      # Like PR builds and the merge queue, this lints only the TauCeti modules the push changed
+      # (the whole library if a merged PR was labelled full-lint or was a lint repair PR); the
+      # daily lint-full.yml run lints everything. Superseded runs of this workflow are cancelled,
+      # so a push's scope can be skipped here, but its merge group already linted it.
+      - name: Decide the environment-lint scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: push
+          BASE: ${{ needs.prepare.outputs.base }}
+          HEAD: ${{ needs.prepare.outputs.candidate }}
+          SCOPE_REPO: .
+        run: bash scripts/lint-scope.sh "$RUNNER_TEMP/lint-scope"
+
+      - name: Environment lint (default linters + docstring scan vs grandfathered baseline)
+        env:
+          LAKE_NO_CACHE: "true"
+        run: bash scripts/lint-env.sh
+
+      # Source style lint. The wrapper validates one complete TauCeti/** source list, applies
+      # Mathlib's copyright/Authors checks directly (the empty TauCeti.lean root is exempt), and
+      # generates an import-all module under .lake/ for lint-style's text-based checks. This is
+      # deliberately narrower than the command header linter's unrelated import and module-doc
+      # checks; the empty root makes that command linter skip every library module at this pin.
+      - name: Source style lint (copyright headers + text linters)
+        run: bash scripts/lint-style.sh
