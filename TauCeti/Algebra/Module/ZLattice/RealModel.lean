@@ -37,9 +37,10 @@ latter preserves the discriminant pairing and, for even lattices, the half-norm 
 read through `ZLattice.ratModelDiscriminantGroupEquiv`. Thus discriminant-form computations on
 the rational lattice apply to the real model without introducing another discriminant form.
 
-Moreover a real linear isometry carrying one real model onto another induces an isometry of the
-rational lattices (`TauCeti.IntegralLattice.Isometry.ofRealModel`), so that facts proved about
-isometry classes of rational lattices, such as non-isometry, transfer to the real models.
+A rational lattice isometry extends uniquely to a real linear isometry carrying one embedded
+lattice onto the other. The extension acts on rational vectors by `1 ⊗ x ↦ 1 ⊗ e x` and
+preserves identities, composition and inverses. This identifies lattice isometries with the
+ambient real linear isometries that carry the source lattice onto the target.
 
 ## Main definitions
 
@@ -54,6 +55,9 @@ isometry classes of rational lattices, such as non-isometry, transfer to the rea
   rational model of `L` onto `E`.
 * `TauCeti.IntegralLattice.Isometry.ofRealModel`: the isometry of rational lattices induced by an
   isometry of real models.
+* `TauCeti.IntegralLattice.Isometry.toRealModel`: the real extension of a lattice isometry.
+* `TauCeti.IntegralLattice.Isometry.realModelEquiv`: the equivalence between lattice isometries
+  and real linear isometries carrying one real model onto the other.
 
 ## Main results
 
@@ -425,6 +429,8 @@ theorem det_realModel [MeasurableSpace (M.RealModelSpace hM)] [BorelSpace (M.Rea
   rw [← ZLattice.determinant_ratModel (M.isIntegral_realModel hM),
     (M.ratModelRealModelIsometry hM).determinant_eq]
 
+/-! ### Isometries of real models -/
+
 namespace Isometry
 
 variable {W : Type*} [AddCommGroup W] [Module ℚ W] {M} {hM} {M' : IntegralLattice W}
@@ -472,6 +478,121 @@ theorem realModelMap_ofRealModel_apply (f : M.RealModelSpace hM ≃ₗᵢ[ℝ] M
     rw [rationalBasis_apply]
     simpa [ofRealModel] using realModelMap_realModelCarrierEquivOfIsometry f hf _
   exact LinearMap.congr_fun h x
+
+variable (e : Isometry M M') (h : M.IsPosDef)
+
+/-- The real linear isometry extending a rational lattice isometry `e`. The target inherits
+positive definiteness from the source via `e.isPosDef_iff`. -/
+noncomputable def toRealModel :
+    M.RealModelSpace h ≃ₗᵢ[ℝ] M'.RealModelSpace (e.isPosDef_iff.mp h) :=
+  let g : M.RealModelSpace h ≃ₗ[ℝ] M'.RealModelSpace (e.isPosDef_iff.mp h) :=
+    (e.toIsometryEquiv.baseChange ℝ).toLinearEquiv
+  g.isometryOfInner fun x y ↦ by
+    rw [RealModelSpace.inner_def, RealModelSpace.inner_def]
+    exact (e.toIsometryEquiv.baseChange ℝ).map_app y x
+
+/-- The extension agrees with the given map on every rational vector. -/
+@[simp]
+theorem toRealModel_realModelMap (x : V) :
+    e.toRealModel h (M.realModelMap h x) = M'.realModelMap (e.isPosDef_iff.mp h) (e x) := by
+  rw [realModelMap_apply, realModelMap_apply]
+  exact e.toIsometryEquiv.baseChange_tmul (1 : ℝ) x
+
+/-- The inverse real isometry takes an embedded rational vector to its rational preimage. -/
+@[simp]
+theorem toRealModel_symm_realModelMap (y : W) :
+    (e.toRealModel h).symm (M'.realModelMap (e.isPosDef_iff.mp h) y) =
+      M.realModelMap h (e.symm y) := by
+  apply (e.toRealModel h).injective
+  simp
+
+/-- The real extension maps the embedded source lattice onto the embedded target lattice. -/
+theorem map_toRealModel :
+    (M.realModel h).map ((e.toRealModel h).toLinearEquiv.restrictScalars ℤ).toLinearMap =
+      M'.realModel (e.isPosDef_iff.mp h) := by
+  have hmap : ((e.toRealModel h).toLinearEquiv.restrictScalars ℤ).toLinearMap ∘ₗ
+      (M.realModelMap h).restrictScalars ℤ =
+      (M'.realModelMap (e.isPosDef_iff.mp h)).restrictScalars ℤ ∘ₗ e.ambientEquiv.toLinearMap := by
+    ext x
+    simp
+  rw [realModel, realModel, ← Submodule.map_comp, hmap, Submodule.map_comp,
+    map_carrier_ambientEquiv]
+
+private theorem ext_realModel
+    {f g : M.RealModelSpace hM ≃ₗᵢ[ℝ] M'.RealModelSpace hM'}
+    (h : ∀ x : V, f (M.realModelMap hM x) = g (M.realModelMap hM x)) : f = g := by
+  have hb : IsBaseChange ℝ (M.realModelMap hM) := TensorProduct.isBaseChange ..
+  have hn := hb.algHom_ext f.toLinearMap g.toLinearMap h
+  exact DFunLike.ext _ _ (LinearMap.congr_fun hn)
+
+/-- Restricting the extension recovers the original rational isometry. -/
+@[simp]
+theorem ofRealModel_toRealModel (hM : M.IsPosDef) :
+    ofRealModel (e.toRealModel hM) (e.map_toRealModel hM) = e := by
+  ext x
+  apply M'.realModelMap_injective (e.isPosDef_iff.mp hM)
+  rw [realModelMap_ofRealModel_apply, toRealModel_realModelMap]
+
+/-- Extending the restriction recovers the original ambient real isometry. -/
+@[simp]
+theorem toRealModel_ofRealModel (f : M.RealModelSpace hM ≃ₗᵢ[ℝ] M'.RealModelSpace hM')
+    (hf : (M.realModel hM).map (f.toLinearEquiv.restrictScalars ℤ).toLinearMap =
+      M'.realModel hM') :
+    (ofRealModel f hf).toRealModel hM = f := by
+  apply ext_realModel
+  intro x
+  rw [toRealModel_realModelMap, realModelMap_ofRealModel_apply]
+
+variable (hM hM')
+
+/-- Rational isometries correspond exactly to ambient isometries preserving the real lattices. -/
+noncomputable def realModelEquiv :
+    Isometry M M' ≃ {f : M.RealModelSpace hM ≃ₗᵢ[ℝ] M'.RealModelSpace hM' //
+      (M.realModel hM).map (f.toLinearEquiv.restrictScalars ℤ).toLinearMap =
+        M'.realModel hM'} where
+  toFun g := ⟨g.toRealModel hM, g.map_toRealModel hM⟩
+  invFun g := ofRealModel g.val g.property
+  left_inv g := g.ofRealModel_toRealModel hM
+  right_inv g := Subtype.ext (toRealModel_ofRealModel g.val g.property)
+
+/-- The forward correspondence extends the rational isometry. -/
+@[simp]
+theorem realModelEquiv_apply :
+    (realModelEquiv hM hM' e).val = e.toRealModel hM := (rfl)
+
+/-- The inverse correspondence restricts the real isometry. -/
+@[simp]
+theorem realModelEquiv_symm_apply
+    (f : {f : M.RealModelSpace hM ≃ₗᵢ[ℝ] M'.RealModelSpace hM' //
+      (M.realModel hM).map (f.toLinearEquiv.restrictScalars ℤ).toLinearMap = M'.realModel hM'}) :
+    (realModelEquiv hM hM').symm f = ofRealModel f.val f.property := (rfl)
+
+/-- The identity extends to the identity. -/
+@[simp]
+theorem toRealModel_refl :
+    (refl M).toRealModel hM = LinearIsometryEquiv.refl ℝ (M.RealModelSpace hM) := by
+  apply ext_realModel
+  intro x
+  simp
+
+variable {U : Type*} [AddCommGroup U] [Module ℚ U] {N : IntegralLattice U}
+
+/-- Extension preserves composition. -/
+@[simp]
+theorem toRealModel_trans (hM : M.IsPosDef) (f : Isometry M' N) :
+    (e.trans f).toRealModel hM =
+      (e.toRealModel hM).trans (f.toRealModel (e.isPosDef_iff.mp hM)) := by
+  apply ext_realModel
+  intro x
+  simp
+
+/-- Extension preserves inverses. -/
+@[simp]
+theorem toRealModel_symm (hM' : M'.IsPosDef) :
+    e.symm.toRealModel hM' = (e.toRealModel (e.isPosDef_iff.mpr hM')).symm := by
+  apply ext_realModel
+  intro x
+  simp
 
 end Isometry
 
