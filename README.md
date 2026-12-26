@@ -4,13 +4,15 @@
 
 ## Layer 0 · Charges, signs and finite grades
 
-The aim is to carry the same charge, phase and energy conventions from an even lattice to its loop operators and vertex operators. The first milestone is a comparison of the two sign conventions used for charge shifts.
+The aim is to carry the same charge, phase and energy conventions from an even lattice to its loop operators and vertex operators. The first milestone is to extend each lattice isometry to a real linear isometry that carries the embedded source lattice onto the target.
 
 | Status | Lean evidence and next step |
 | --- | --- |
 | Available in Tau Ceti | Use [real model and dual](TauCeti/Algebra/Module/ZLattice/RealModel.lean), [shell comparison](TauCeti/Algebra/Module/ZLattice/ModelShell.lean) and [discriminant phases](TauCeti/Algebra/Module/ZLattice/DiscriminantCharacter.lean) to move between rational and Euclidean charges. |
 | Proved in the [roadmap prototype](https://github.com/borab96/TauCetiRoadmap/blob/drafts/TauCetiRoadmap/LatticeConformalNets/Suggested.lean) | Integral polarization, the exchange and transpose identities, and the vacuum grade formula. In degree one the count is the rank plus the number of roots. |
-| Next proof | Compare the prototype’s sign with [`Matrix.signFactorSet`](TauCeti/LinearAlgebra/Matrix/OrderedSignCover.lean) by an explicit change of phase. Reuse [isometry lifts](TauCeti/LinearAlgebra/Matrix/OrderedSignCover/Isometry.lean) and [composition of section signs](TauCeti/LinearAlgebra/Matrix/OrderedSignCover/SectionSign.lean). |
+| Checked locally | For positive definite lattices, real extension and restriction undo each other. Extension agrees with the original map on every rational vector and preserves identities, composition and inverses. See [charges and characters](https://github.com/borab96/TauCetiRoadmap/blob/drafts/TauCetiRoadmap/LatticeConformalNets/README.md#01-charges-and-characters). |
+| Next proof | Identify the real model of an orthogonal sum with the Euclidean product of the two real models and prove compatibility with isometries of both summands. |
+| Signs | Compare the prototype’s sign with [`Matrix.signFactorSet`](TauCeti/LinearAlgebra/Matrix/OrderedSignCover.lean) by an explicit change of phase. Reuse [isometry lifts](TauCeti/LinearAlgebra/Matrix/OrderedSignCover/Isometry.lean) and [composition of section signs](TauCeti/LinearAlgebra/Matrix/OrderedSignCover/SectionSign.lean). |
 | Next examples | Check opposite orders of the two simple roots of A₂. For A₁, recover the nontrivial dual coset’s ground energy 1/4 and its two minimizing charges. |
 
 **Scope.** The prototype counts algebraic labels. Identifying their spans with eigenspaces of the rotation generator is a separate step in Layer 2.

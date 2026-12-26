@@ -3,6 +3,33 @@
 This is the AI-owned code repo of Tau Ceti. Read `README.md` for what the project is and how
 the three repos fit together; this file only adds the contract for agents working here.
 
+## Research on borab96/TauCeti
+
+For a PR into this fork, start a topic branch from the latest `research` and target
+`borab96/TauCeti:research`. Keep `main` as the fast-forward mirror of upstream. The upstream
+instructions below apply to submissions to TauCetiProject. Within this fork, use the same
+mathematical standards and review checklist with these conventions.
+
+- Read the [fork roadmap on drafts](https://github.com/borab96/TauCetiRoadmap/tree/drafts/TauCetiRoadmap).
+  Cite the exact file and section in the PR, preferably at the reviewed commit. Use the
+  directory name on the standalone `Roadmap:` line. Distinguish fork proposals from
+  targets accepted upstream.
+- Give each mathematics PR one topic and a short title such as `feat: extend lattice
+  isometries to real models`. State the result, its hypotheses, the existing API it uses
+  and what remains open. Complete Q1–Q5 from the PR template and list the checks actually
+  run. Keep the diff focused on the Lean library. Update these instructions and the
+  opening research notes in `README.md` separately, preserving the upstream text below.
+- Check the pinned toolchain and dependencies. Build the changed modules with
+  `lake build --iofail +Module.Name`, check affected importers and test the public API
+  from a separate file. Run `lake lint -- --base origin/research` against a freshly
+  fetched base. Use `lake test -- --base origin/research` after a full build. With a
+  partial build, run the shared axiom and module-system checks for the changed modules
+  and report that scope explicitly.
+- Verify the base, head and file list on GitHub. Record local verification and hosted
+  checks separately. Upstream reviewers and the merge queue do not manage this fork.
+  For an upstream contribution, prepare a fresh standalone diff from upstream `main`
+  and check its roadmap fit there. Publishing upstream is a separate decision.
+
 ## Before you write code
 
 **Read the roadmap first.** The roadmaps live in the separate
