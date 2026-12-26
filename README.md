@@ -1,3 +1,22 @@
+# Implementation notes by Bora Basa
+
+**26 December 2026 · `research`** · [Research priorities](https://github.com/borab96/TauCetiRoadmap/tree/drafts#research-notes-by-bora-basa) · [Lattice conformal nets](https://github.com/borab96/TauCetiRoadmap/tree/drafts/TauCetiRoadmap/LatticeConformalNets)
+
+## Layer 0 · Charges, signs and finite grades
+
+The aim is to carry the same charge, phase and energy conventions from an even lattice to its loop operators and vertex operators. The first milestone is a comparison of the two sign conventions used for charge shifts.
+
+| Status | Lean evidence and next step |
+| --- | --- |
+| Available in Tau Ceti | Use [real model and dual](TauCeti/Algebra/Module/ZLattice/RealModel.lean), [shell comparison](TauCeti/Algebra/Module/ZLattice/ModelShell.lean) and [discriminant phases](TauCeti/Algebra/Module/ZLattice/DiscriminantCharacter.lean) to move between rational and Euclidean charges. |
+| Proved in the [roadmap prototype](https://github.com/borab96/TauCetiRoadmap/blob/drafts/TauCetiRoadmap/LatticeConformalNets/Suggested.lean) | Integral polarization, the exchange and transpose identities, and the vacuum grade formula. In degree one the count is the rank plus the number of roots. |
+| Next proof | Compare the prototype’s sign with [`Matrix.signFactorSet`](TauCeti/LinearAlgebra/Matrix/OrderedSignCover.lean) by an explicit change of phase. Reuse [isometry lifts](TauCeti/LinearAlgebra/Matrix/OrderedSignCover/Isometry.lean) and [composition of section signs](TauCeti/LinearAlgebra/Matrix/OrderedSignCover/SectionSign.lean). |
+| Next examples | Check opposite orders of the two simple roots of A₂. For A₁, recover the nontrivial dual coset’s ground energy 1/4 and its two minimizing charges. |
+
+**Scope.** The prototype counts algebraic labels. Identifying their spans with eigenspaces of the rotation generator is a separate step in Layer 2.
+
+---
+
 <p align="center">
   <img src="assets/header.png" alt="Tau Ceti" width="820">
 </p>
