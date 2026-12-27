@@ -176,6 +176,17 @@ theorem isBaseChange_realModelMap : IsBaseChange ℝ (M.realModelMap hM) := by
   rw [realModelMap]
   exact TensorProduct.isBaseChange ℚ V ℝ
 
+variable {M hM} in
+/-- Real linear isometric equivalences out of the real model space agree if they agree
+on the embedded rational vectors. -/
+theorem _root_.LinearIsometryEquiv.ext_realModelMap {E : Type*}
+    [SeminormedAddCommGroup E] [Module ℝ E] {f g : M.RealModelSpace hM ≃ₗᵢ[ℝ] E}
+    (h : ∀ x, f (M.realModelMap hM x) = g (M.realModelMap hM x)) : f = g := by
+  apply LinearIsometryEquiv.toLinearEquiv_injective
+  apply LinearEquiv.toLinearMap_injective
+  apply (M.isBaseChange_realModelMap hM).algHom_ext
+  simpa only [LinearEquiv.coe_toLinearMap, LinearIsometryEquiv.coe_toLinearEquiv] using h
+
 /-- The inner product of the real model space extends the rational form of `M`. -/
 @[simp]
 theorem inner_realModelMap (x y : V) :
@@ -198,6 +209,11 @@ theorem realModelMap_injective : Function.Injective (M.realModelMap hM) := by
 carrier in the Euclidean space `ℝ ⊗[ℚ] V`. -/
 noncomputable def realModel : Submodule ℤ (M.RealModelSpace hM) :=
   M.carrier.map ((M.realModelMap hM).restrictScalars ℤ)
+
+/-- The real model is the image of the carrier under the rational embedding,
+viewed as a map of abelian groups. -/
+theorem realModel_eq_map :
+    M.realModel hM = M.carrier.map ((M.realModelMap hM).restrictScalars ℤ) := (rfl)
 
 /-- The vectors of the real model are the images `1 ⊗ x` of the carrier vectors `x`. -/
 theorem mem_realModel_iff {y : M.RealModelSpace hM} :
@@ -593,12 +609,9 @@ theorem _root_.LinearIsometryEquiv.toRealModel_ofRealModel
     (hf : (M.realModel hM).map (f.toLinearEquiv.restrictScalars ℤ).toLinearMap =
       M'.realModel hM') :
     (ofRealModel f hf).toRealModel hM = f := by
-  have hfg := (M.isBaseChange_realModelMap hM).algHom_ext
-    ((ofRealModel f hf).toRealModel hM).toLinearEquiv.toLinearMap f.toLinearEquiv.toLinearMap
-    (fun x ↦ by
-      simp only [LinearEquiv.coe_toLinearMap, LinearIsometryEquiv.coe_toLinearEquiv,
-        toRealModel_realModelMap, realModelMap_ofRealModel_apply])
-  exact LinearIsometryEquiv.toLinearEquiv_injective (LinearEquiv.toLinearMap_injective hfg)
+  apply LinearIsometryEquiv.ext_realModelMap
+  intro x
+  rw [toRealModel_realModelMap, realModelMap_ofRealModel_apply]
 
 variable (hM hM')
 
