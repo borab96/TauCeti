@@ -11,6 +11,7 @@ public import TauCeti.Algebra.Module.ZLattice.Covolume
 public import TauCeti.Algebra.Module.ZLattice.Integral
 public import TauCeti.Algebra.Module.ZLattice.Quotient
 import TauCeti.GroupTheory.Rank
+import TauCeti.LinearAlgebra.LinearEquiv.Basic
 import TauCeti.LinearAlgebra.Matrix.Determinant.Skew
 
 /-!
@@ -336,8 +337,9 @@ theorem _root_.LinearIsometryEquiv.discriminantGroupEquiv_symm
     (hs : M.map (e.symm.toLinearEquiv.toLinearMap.restrictScalars ℤ) = L) :
     e.symm.discriminantGroupEquiv hs =
       (e.discriminantGroupEquiv (L := L) (M := M) (by
-        rw [← LinearEquiv.restrictScalars_toLinearMap, ← Submodule.map_symm_eq_iff]
-        exact hs)).symm := by
+        rwa [← LinearEquiv.restrictScalars_toLinearMap, ← Submodule.map_symm_eq_iff,
+          LinearEquiv.symm_restrictScalars, LinearEquiv.restrictScalars_toLinearMap,
+          ← LinearIsometryEquiv.toLinearEquiv_symm])).symm := by
   ext c
   induction c using Submodule.Quotient.induction_on with
   | _ x =>
@@ -351,9 +353,8 @@ theorem _root_.LinearIsometryEquiv.discriminantGroupEquiv_trans {G : Type*}
     [NormedAddCommGroup G] [InnerProductSpace ℝ G] {N : Submodule ℤ G}
     (f : F ≃ₗᵢ[ℝ] G) (hf : M.map (f.toLinearEquiv.toLinearMap.restrictScalars ℤ) = N) :
     (e.trans f).discriminantGroupEquiv (L := L) (M := N) (by
-      change L.map ((f.toLinearEquiv.toLinearMap.restrictScalars ℤ).comp
-        (e.toLinearEquiv.toLinearMap.restrictScalars ℤ)) = N
-      rw [Submodule.map_comp, h, hf]) =
+      rw [LinearIsometryEquiv.toLinearEquiv_trans, ← LinearEquiv.comp_coe,
+        LinearMap.restrictScalars_comp, Submodule.map_comp, h, hf]) =
       (e.discriminantGroupEquiv h).trans (f.discriminantGroupEquiv hf) := by
   ext c
   induction c using Submodule.Quotient.induction_on with
