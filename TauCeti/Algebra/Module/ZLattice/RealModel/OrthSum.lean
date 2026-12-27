@@ -7,7 +7,6 @@ module
 
 public import TauCeti.Algebra.Module.ZLattice.OrthSum
 public import TauCeti.Algebra.Module.ZLattice.RealModel
-public import TauCeti.LinearAlgebra.IntegralLattice.Orthogonal.Sum
 
 /-!
 # Real models of orthogonal sums
@@ -37,7 +36,11 @@ variable {V W : Type*} [AddCommGroup V] [Module ℚ V] [AddCommGroup W] [Module 
   {L : IntegralLattice V} {M : IntegralLattice W} (hL : L.IsPosDef) (hM : M.IsPosDef)
 
 /-- Scalar extension identifies the real space of an orthogonal sum with the Euclidean
-product of the two real spaces. -/
+product of the two real spaces.
+
+As in `IntegralLattice.completedOrthogonalSumIsometry`, the map and the identity of forms
+come from `TauCeti.bilinFormBaseChangeProdIsometry`. We pass from forms to inner products
+as in `IntegralLattice.Isometry.toRealModel`. -/
 noncomputable def realModelOrthogonalSumIsometry :
     (L.orthogonalSum M).RealModelSpace ((L.isPosDef_orthogonalSum_iff M).mpr ⟨hL, hM⟩) ≃ₗᵢ[ℝ]
       WithLp 2 (L.RealModelSpace hL × M.RealModelSpace hM) :=
@@ -50,21 +53,36 @@ noncomputable def realModelOrthogonalSumIsometry :
     rw [LinearMap.BilinForm.prod_apply] at he
     rw [WithLp.prod_inner_apply, RealModelSpace.inner_def, RealModelSpace.inner_def,
       RealModelSpace.inner_def, orthogonalSum_form]
+    have hf (z : ℝ ⊗[ℚ] (V × W)) :
+        ((e.toLinearEquiv.trans (WithLp.linearEquiv 2 ℝ _).symm) z).ofLp = e z := by
+      rw [LinearEquiv.trans_apply, WithLp.coe_symm_linearEquiv, WithLp.ofLp_toLp,
+        LinearMap.BilinForm.IsometryEquiv.coe_toLinearEquiv]
+    rw [← hf x, ← hf y] at he
     exact he
 
 /-- A pure tensor splits into two pure tensors with the same scalar. -/
 @[simp↓]
 theorem realModelOrthogonalSumIsometry_tmul (r : ℝ) (p : V × W) :
     realModelOrthogonalSumIsometry hL hM (r ⊗ₜ[ℚ] p) =
-      WithLp.toLp 2 (r ⊗ₜ[ℚ] p.1, r ⊗ₜ[ℚ] p.2) :=
-  congrArg (WithLp.toLp 2) (bilinFormBaseChangeProdIsometry_tmul L.form M.form r p)
+      WithLp.toLp 2 (r ⊗ₜ[ℚ] p.1, r ⊗ₜ[ℚ] p.2) := by
+  have hf : (realModelOrthogonalSumIsometry hL hM).toLinearEquiv =
+      (bilinFormBaseChangeProdIsometry ℝ L.form M.form).toLinearEquiv.trans
+        (WithLp.linearEquiv 2 ℝ _).symm := by
+    unfold realModelOrthogonalSumIsometry
+    exact LinearEquiv.isometryOfInner_toLinearEquiv _ _
+  rw [← LinearIsometryEquiv.coe_toLinearEquiv, hf]
+  -- Use the tensor product module structures so that the composition lemma matches.
+  change ((bilinFormBaseChangeProdIsometry ℝ L.form M.form).toLinearEquiv.trans
+    (WithLp.linearEquiv 2 ℝ _).symm) (r ⊗ₜ[ℚ] p) = _
+  rw [LinearEquiv.trans_apply, WithLp.coe_symm_linearEquiv,
+    LinearMap.BilinForm.IsometryEquiv.coe_toLinearEquiv, bilinFormBaseChangeProdIsometry_tmul]
 
 /-- The inverse comparison joins pure tensors with a common scalar. -/
 @[simp↓]
 theorem realModelOrthogonalSumIsometry_symm_tmul (r : ℝ) (x : V) (y : W) :
     (realModelOrthogonalSumIsometry hL hM).symm
-        (WithLp.toLp 2 (r ⊗ₜ[ℚ] x, r ⊗ₜ[ℚ] y)) = r ⊗ₜ[ℚ] (x, y) := by
-  exact (LinearIsometryEquiv.symm_apply_eq _).mpr
+        (WithLp.toLp 2 (r ⊗ₜ[ℚ] x, r ⊗ₜ[ℚ] y)) = r ⊗ₜ[ℚ] (x, y) :=
+  (LinearIsometryEquiv.symm_apply_eq _).mpr
     (realModelOrthogonalSumIsometry_tmul hL hM r (x, y)).symm
 
 /-- An embedded rational pair splits into its two embedded coordinates. -/
@@ -90,28 +108,45 @@ theorem map_realModel_realModelOrthogonalSumIsometry :
     ((L.orthogonalSum M).realModel ((L.isPosDef_orthogonalSum_iff M).mpr ⟨hL, hM⟩)).map
       ((realModelOrthogonalSumIsometry hL hM).toLinearEquiv.toLinearMap.restrictScalars ℤ) =
         ZLattice.orthSum (L.realModel hL) (M.realModel hM) := by
+  let e := WithLp.linearEquiv 2 ℤ (L.RealModelSpace hL × M.RealModelSpace hM)
+  have he : (realModelOrthogonalSumIsometry hL hM).toLinearEquiv.toLinearMap.restrictScalars ℤ ∘ₗ
+      ((L.orthogonalSum M).realModelMap _).restrictScalars ℤ =
+      e.symm.toLinearMap ∘ₗ ((L.realModelMap hL).restrictScalars ℤ).prodMap
+        ((M.realModelMap hM).restrictScalars ℤ) := by
+    apply LinearMap.ext
+    intro p
+    simp only [LinearMap.comp_apply, LinearMap.restrictScalars_apply, LinearEquiv.coe_toLinearMap,
+      LinearIsometryEquiv.coe_toLinearEquiv, realModelOrthogonalSumIsometry_realModelMap,
+      LinearMap.prodMap_apply, e, WithLp.coe_symm_linearEquiv]
+  rw [realModel_eq_map, orthogonalSum_carrier, ← Submodule.map_comp, he, Submodule.map_comp,
+    LinearMap.prodMap_map_prod, ← realModel_eq_map, ← realModel_eq_map,
+    Submodule.map_equiv_eq_comap_symm, LinearEquiv.symm_symm]
   ext z
-  rw [Submodule.mem_map, ZLattice.mem_orthSum]
-  simp only [mem_realModel_iff, orthogonalSum_carrier, Submodule.mem_prod,
-    LinearMap.restrictScalars_apply, LinearEquiv.coe_toLinearMap,
-    LinearIsometryEquiv.coe_toLinearEquiv]
-  constructor
-  · rintro ⟨_, ⟨p, ⟨hx, hy⟩, rfl⟩, rfl⟩
-    rw [realModelOrthogonalSumIsometry_realModelMap]
-    exact ⟨⟨p.1, hx, rfl⟩, ⟨p.2, hy, rfl⟩⟩
-  · rintro ⟨⟨x, hx, h₁⟩, ⟨y, hy, h₂⟩⟩
-    refine ⟨_, ⟨(x, y), ⟨hx, hy⟩, rfl⟩, ?_⟩
-    rw [realModelOrthogonalSumIsometry_realModelMap]
-    exact congrArg (WithLp.toLp 2) (Prod.ext h₁ h₂)
+  simp only [Submodule.mem_comap, Submodule.mem_prod, ZLattice.mem_orthSum, e,
+    LinearEquiv.coe_toLinearMap, WithLp.coe_linearEquiv, WithLp.ofLp_fst, WithLp.ofLp_snd]
 
--- The three compatibility laws reduce to the same test on pairs of rational vectors.
-private theorem realModelOrthogonalSum_ext {E : Type*} [SeminormedAddCommGroup E] [Module ℝ E]
-    {h : (L.orthogonalSum M).IsPosDef}
-    {f g : (L.orthogonalSum M).RealModelSpace h ≃ₗᵢ[ℝ] E}
-    (he : ∀ p, f ((L.orthogonalSum M).realModelMap h p) =
-      g ((L.orthogonalSum M).realModelMap h p)) : f = g :=
-  LinearIsometryEquiv.toLinearEquiv_injective (LinearEquiv.toLinearMap_injective
-    (((L.orthogonalSum M).isBaseChange_realModelMap h).algHom_ext _ _ he))
+/-- A vector belongs to the real model of the sum exactly when the comparison sends
+it into the orthogonal sum of the real models. -/
+@[simp↓]
+theorem realModelOrthogonalSumIsometry_mem_orthSum_iff
+    (x : (L.orthogonalSum M).RealModelSpace ((L.isPosDef_orthogonalSum_iff M).mpr ⟨hL, hM⟩)) :
+    realModelOrthogonalSumIsometry hL hM x ∈
+        ZLattice.orthSum (L.realModel hL) (M.realModel hM) ↔
+      x ∈ (L.orthogonalSum M).realModel ((L.isPosDef_orthogonalSum_iff M).mpr ⟨hL, hM⟩) := by
+  rw [← map_realModel_realModelOrthogonalSumIsometry hL hM,
+    ← LinearEquiv.restrictScalars_toLinearMap, Submodule.mem_map_equiv,
+    ← LinearIsometryEquiv.coe_toLinearEquiv, ← LinearEquiv.restrictScalars_apply ℤ _ x,
+    LinearEquiv.symm_apply_apply]
+
+/-- The inverse comparison preserves and reflects membership in the embedded lattices. -/
+@[simp↓]
+theorem realModelOrthogonalSumIsometry_symm_mem_realModel_iff
+    (y : WithLp 2 (L.RealModelSpace hL × M.RealModelSpace hM)) :
+    (realModelOrthogonalSumIsometry hL hM).symm y ∈
+        (L.orthogonalSum M).realModel ((L.isPosDef_orthogonalSum_iff M).mpr ⟨hL, hM⟩) ↔
+      y ∈ ZLattice.orthSum (L.realModel hL) (M.realModel hM) := by
+  rw [← realModelOrthogonalSumIsometry_mem_orthSum_iff hL hM,
+    LinearIsometryEquiv.apply_symm_apply]
 
 variable {V' W' : Type*} [AddCommGroup V'] [Module ℚ V'] [AddCommGroup W'] [Module ℚ W']
   {L' : IntegralLattice V'} {M' : IntegralLattice W'}
@@ -123,7 +158,7 @@ theorem realModelOrthogonalSumIsometry_naturality (e : L.Isometry L') (f : M.Iso
         (realModelOrthogonalSumIsometry (e.isPosDef_iff.mp hL) (f.isPosDef_iff.mp hM)) =
       (realModelOrthogonalSumIsometry hL hM).trans
         (LinearIsometryEquiv.withLpProdCongr 2 (e.toRealModel hL) (f.toRealModel hM)) :=
-  realModelOrthogonalSum_ext fun p ↦ by simp
+  LinearIsometryEquiv.ext_realModelMap fun p ↦ by simp
 
 /-- Swapping the summands corresponds to exchanging the two Euclidean factors. -/
 theorem realModelOrthogonalSumIsometry_comm :
@@ -132,7 +167,7 @@ theorem realModelOrthogonalSumIsometry_comm :
       (realModelOrthogonalSumIsometry hM hL) =
       (realModelOrthogonalSumIsometry hL hM).trans
         (LinearIsometryEquiv.withLpProdComm 2 ℝ _ _) :=
-  realModelOrthogonalSum_ext fun p ↦ by simp
+  LinearIsometryEquiv.ext_realModelMap fun p ↦ by simp
 
 variable {U : Type*} [AddCommGroup U] [Module ℚ U] {N : IntegralLattice U} (hN : N.IsPosDef)
 
@@ -151,6 +186,6 @@ theorem realModelOrthogonalSumIsometry_assoc :
         (LinearIsometryEquiv.refl ℝ _))).trans
       (LinearIsometryEquiv.withLpProdAssoc 2 ℝ _ _ _) := by
   intro hLM hMN h
-  exact realModelOrthogonalSum_ext fun p ↦ by simp
+  exact LinearIsometryEquiv.ext_realModelMap fun p ↦ by simp
 
 end TauCeti.IntegralLattice
