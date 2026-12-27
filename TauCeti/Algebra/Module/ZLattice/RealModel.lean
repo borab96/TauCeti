@@ -78,6 +78,8 @@ ambient real linear isometries that carry the source lattice onto the target.
   `M.determinant = |M.DiscriminantGroup|`.
 * `ZLattice.map_realModel_realModelRatModelIsometry`: the isometry carries the real model of the
   rational model onto `L`.
+* `TauCeti.IntegralLattice.Isometry.discriminantGroupEquiv_toRealModel`: the real extension
+  and the lattice isometry act compatibly on discriminant classes.
 * `TauCeti.IntegralLattice.Isometry.realModelMap_ofRealModel_apply`: the induced isometry agrees
   with the real isometry on the rational vectors.
 * `TauCeti.IntegralLattice.map_realModel_ne_realModel`: if two positive definite rational lattices
@@ -577,6 +579,19 @@ theorem map_realModel_toRealModel :
       coe_toLinearEquiv, toRealModel_realModelMap]
   rw [realModel, realModel, ← Submodule.map_comp, hmap, Submodule.map_comp,
     ← LinearEquiv.restrictScalars_toLinearMap, e.map_carrier]
+
+/-- The discriminant equivalence induced by the real extension of `e` agrees with the
+one induced by `e` through the real-model identifications. -/
+@[simp↓]
+theorem discriminantGroupEquiv_toRealModel (c : M.DiscriminantGroup) :
+    (e.toRealModel h).discriminantGroupEquiv (e.map_realModel_toRealModel h)
+        (M.realModelDiscriminantGroupEquiv h c) =
+      M'.realModelDiscriminantGroupEquiv (e.isPosDef_iff.mp h) (e.discriminantGroupEquiv c) := by
+  induction c using Submodule.Quotient.induction_on with
+  | _ x =>
+    rw [realModelDiscriminantGroupEquiv_mk, LinearIsometryEquiv.discriminantGroupEquiv_mk,
+      discriminantGroupEquiv_mk, realModelDiscriminantGroupEquiv_mk]
+    exact congrArg Submodule.Quotient.mk (Subtype.ext (by simp))
 
 /-- A real vector belongs to the embedded lattice exactly when its image belongs to the
 embedded target lattice. -/
