@@ -30,6 +30,21 @@ mathematical standards and review checklist with these conventions.
   For an upstream contribution, prepare a fresh standalone diff from upstream `main`
   and check its roadmap fit there. Publishing upstream is a separate decision.
 
+### Private static review of research PRs
+
+Use Codex Cloud with a fresh GPT-6.2 Sol reviewer at `xhigh` per angle. Pin the PR head,
+base, fork roadmap, Mathlib and [TauCetiReview](https://github.com/TauCetiProject/TauCetiReview)
+for the round. Give each reviewer the shared protocol, the same PR evidence and its own
+rubric and references. Keep reviews read-only and private.
+
+1. Run **correctness** alone. Continue only on a valid `approve` for this head. If the
+   reviewer requests changes, blocks, fails or returns no verdict, stop here.
+2. Launch the other ten reviewers **in parallel**. Run reuse, scope, attribution, API design,
+   generality, placement, naming, documentation, proof quality and quality pass. Keep
+   reviewers blind to each other’s findings.
+3. Collect all verdicts. Preserve blocks and change requests. Report missing results as
+   incomplete. A new PR head starts again with correctness.
+
 ## Before you write code
 
 **Read the roadmap first.** The roadmaps live in the separate
