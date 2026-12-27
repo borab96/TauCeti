@@ -291,15 +291,19 @@ variable {M : Submodule ℤ F} (e : E ≃ₗᵢ[ℝ] F)
   (h : L.map (e.toLinearEquiv.toLinearMap.restrictScalars ℤ) = M)
 
 include h in
-private theorem comap_eq_of_map_eq : ZLattice.comap ℝ M e.toLinearEquiv.toLinearMap = L := by
-  rw [ZLattice.comap, ← h]
-  exact Submodule.comap_map_eq_of_injective (e.toLinearEquiv.restrictScalars ℤ).injective L
+private theorem comap_eq_and_comap_dual_eq :
+    ZLattice.comap ℝ M e.toLinearEquiv.toLinearMap = L ∧
+      ZLattice.comap ℝ (dual M) e.toLinearEquiv.toLinearMap = dual L := by
+  have he : ZLattice.comap ℝ M e.toLinearEquiv.toLinearMap = L := by
+    rw [ZLattice.comap, ← h]
+    exact Submodule.comap_map_eq_of_injective (e.toLinearEquiv.restrictScalars ℤ).injective L
+  exact ⟨he, by rw [← dual_comap, he]⟩
 
 /-- The equivalence of discriminant groups induced by a linear isometry carrying `L` onto `M`.
 It uses `ZLattice.discriminantGroupComapEquiv` with the pullback identified with `L`. -/
 noncomputable def _root_.LinearIsometryEquiv.discriminantGroupEquiv :
     DiscriminantGroup L ≃ₗ[ℤ] DiscriminantGroup M :=
-  comap_eq_of_map_eq e h ▸ discriminantGroupComapEquiv M e
+  (comap_eq_and_comap_dual_eq e h).1 ▸ discriminantGroupComapEquiv M e
 
 /-- The induced equivalence sends the class of a dual vector to the class of its image. -/
 @[simp]
@@ -307,9 +311,9 @@ theorem _root_.LinearIsometryEquiv.discriminantGroupEquiv_mk (x : dual L) :
     e.discriminantGroupEquiv h (Submodule.Quotient.mk x) =
       Submodule.Quotient.mk ⟨e x, by
         apply (ZLattice.mem_comap ℝ (dual M) e.toLinearEquiv.toLinearMap).mp
-        rw [← dual_comap, comap_eq_of_map_eq e h]
+        rw [(comap_eq_and_comap_dual_eq e h).2]
         exact x.property⟩ := by
-  obtain rfl := comap_eq_of_map_eq e h
+  obtain rfl := (comap_eq_and_comap_dual_eq e h).1
   -- The source now is the pullback itself, so transport along its equality with itself
   -- reduces to the identity by proof irrelevance.
   unfold LinearIsometryEquiv.discriminantGroupEquiv
