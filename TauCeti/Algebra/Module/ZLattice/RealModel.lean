@@ -177,8 +177,8 @@ theorem isBaseChange_realModelMap : IsBaseChange ℝ (M.realModelMap hM) := by
   exact TensorProduct.isBaseChange ℚ V ℝ
 
 variable {M hM} in
-/-- Real linear isometric equivalences out of the real model agree if they agree on
-the embedded rational vectors. -/
+/-- Real linear isometric equivalences out of the real model space agree if they agree
+on the embedded rational vectors. -/
 theorem _root_.LinearIsometryEquiv.ext_realModelMap {E : Type*}
     [SeminormedAddCommGroup E] [Module ℝ E] {f g : M.RealModelSpace hM ≃ₗᵢ[ℝ] E}
     (h : ∀ x, f (M.realModelMap hM x) = g (M.realModelMap hM x)) : f = g := by

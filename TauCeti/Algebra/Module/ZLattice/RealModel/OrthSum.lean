@@ -36,14 +36,16 @@ variable {V W : Type*} [AddCommGroup V] [Module ℚ V] [AddCommGroup W] [Module 
   {L : IntegralLattice V} {M : IntegralLattice W} (hL : L.IsPosDef) (hM : M.IsPosDef)
 
 /-- Scalar extension identifies the real space of an orthogonal sum with the Euclidean
-product of the two real spaces.
+product of the two real spaces. The comparison sends `r ⊗ (x, y)` to `(r ⊗ x, r ⊗ y)`.
 
-As in `IntegralLattice.completedOrthogonalSumIsometry`, the map and the identity of forms
-come from `TauCeti.bilinFormBaseChangeProdIsometry`. We pass from forms to inner products
-as in `IntegralLattice.Isometry.toRealModel`. -/
+This is the Euclidean analogue of `IntegralLattice.completedOrthogonalSumIsometry`,
+compatible with `IntegralLattice.Isometry.toRealModel` by naturality. -/
 noncomputable def realModelOrthogonalSumIsometry :
     (L.orthogonalSum M).RealModelSpace ((L.isPosDef_orthogonalSum_iff M).mpr ⟨hL, hM⟩) ≃ₗᵢ[ℝ]
       WithLp 2 (L.RealModelSpace hL × M.RealModelSpace hM) :=
+  -- As in completedOrthogonalSumIsometry, TauCeti.bilinFormBaseChangeProdIsometry supplies
+  -- the map and the form identity. Convert it to an inner product identity as in
+  -- Isometry.toRealModel.
   let e := bilinFormBaseChangeProdIsometry ℝ L.form M.form
   let f : (L.orthogonalSum M).RealModelSpace ((L.isPosDef_orthogonalSum_iff M).mpr ⟨hL, hM⟩) ≃ₗ[ℝ]
       WithLp 2 (L.RealModelSpace hL × M.RealModelSpace hM) :=
