@@ -6,10 +6,21 @@ the problems that motivate them.
 
 ## Library additions
 
-- **[Integral lattices](TauCeti/Algebra/Module/ZLattice/RealModel.lean)** — Every isometry
-  between positive definite integral lattices extends uniquely to a linear isometry
-  of their Euclidean spaces. This lets us carry lattice symmetries into the study of
-  [conformal nets](https://github.com/borab96/TauCetiRoadmap/tree/drafts/TauCetiRoadmap/LatticeConformalNets).
+- **[Lattice isometries](TauCeti/Algebra/Module/ZLattice/RealModel.lean).** Isometries of
+  positive definite integral lattices extend uniquely to their Euclidean spaces.
+  Passing to real coordinates preserves
+  [orthogonal sums](TauCeti/Algebra/Module/ZLattice/RealModel/OrthSum.lean) and the
+  [action of isometries on discriminant groups](TauCeti/Algebra/Module/ZLattice/Determinant.lean).
+- **[Coset minima](TauCeti/LinearAlgebra/IntegralLattice/Discriminant/CosetNorm.lean).**
+  Every discriminant class of a positive semidefinite integral lattice has a shortest
+  representative. If the lattice is also even, each energy $E(x) = \langle x,x\rangle/2$
+  differs from its class minimum by a nonnegative integer.
+- **[Quadratic forms](TauCeti/LinearAlgebra/Matrix/OrderedSignCover/QuadraticForm.lean).**
+  For an integral quadratic form in a finite ordered basis, an explicit cochain
+  relates its sign cocycle to the one defined by its polar matrix.
+
+These tools support the [lattice conformal nets project](https://github.com/borab96/TauCetiRoadmap/tree/drafts/TauCetiRoadmap/LatticeConformalNets).
+My current focus is the number of states at each energy in a given charge sector.
 
 [`main`](https://github.com/borab96/TauCeti/tree/main) mirrors [upstream Tau Ceti](https://github.com/TauCetiProject/TauCeti).
 
