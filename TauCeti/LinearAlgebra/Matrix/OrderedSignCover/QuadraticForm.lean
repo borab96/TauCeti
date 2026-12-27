@@ -43,18 +43,23 @@ attribute [local instance] trivialMulDistribMulAction
 /-- The normalized sign cocycle of an integral quadratic form. Its exponent is the transpose
 of the upper triangular bilinear form supplied by the ordered basis. -/
 noncomputable def signFactorSet : FactorSet (Multiplicative M) ℤˣ :=
+  -- Keep the given module structure when passing through the two additive and multiplicative tags.
+  letI : Module ℤ (Additive (Multiplicative M)) := ‹Module ℤ M›
   FactorSet.ofBimultiplicative
-    (MonoidHom.mk'
-      (fun x ↦ MonoidHom.mk' (fun y ↦ (Q.toBilin b y.toAdd x.toAdd).negOnePow)
-        (by simp [Int.negOnePow_add]))
-      (by intro x y; ext; simp [Int.negOnePow_add]))
+    ((MonoidHom.compHom (zpowersHom ℤˣ (-1))).comp
+      (LinearMap.BilinMap.toBimultiplicative (A := Multiplicative M) (Q.toBilin b).flip))
     trivialMulDistribMulAction_smul
 
 /-- Evaluate the cocycle on additive arguments. For the diagonal, `simp` uses
 `signFactorSet_self` directly. -/
 theorem signFactorSet_apply (x y : M) :
     Q.signFactorSet b (ofAdd x, ofAdd y) = (Q.toBilin b y x).negOnePow := by
-  simp only [signFactorSet, FactorSet.ofBimultiplicative_apply, MonoidHom.mk'_apply, toAdd_ofAdd]
+  let _ : Module ℤ (Additive (Multiplicative M)) := ‹Module ℤ M›
+  simp only [signFactorSet, FactorSet.ofBimultiplicative_apply, MonoidHom.comp_apply,
+    MonoidHom.compHom_apply_apply, zpowersHom_apply, Int.negOnePow_def]
+  rw [LinearMap.BilinMap.toBimultiplicative_apply (A := Multiplicative M) (Q.toBilin b).flip,
+    toAdd_ofAdd]
+  exact congrArg Int.negOnePow (LinearMap.flip_apply (Q.toBilin b) y x)
 
 /-- The sign is multiplicative under addition in the first argument. -/
 theorem signFactorSet_add_left (x y z : M) :
@@ -134,19 +139,20 @@ theorem toBilin_swap_eq_orderedSignForm_add (x y : M) :
     Q.toBilin b y x =
       Matrix.orderedSignForm (LinearMap.BilinForm.toMatrix b Q.polarBilin)
         (b.equivFun x) (b.equivFun y) + ∑ i, b.equivFun x i * Q (b i) * b.equivFun y i := by
-  have entry (i j : ι) :
-      Q.toBilin b (b j) (b i) =
-        (if j < i then Q.polarBilin (b i) (b j) else 0) + if i = j then Q (b i) else 0 := by
-    by_cases h : j = i
+  let G := LinearMap.BilinForm.toMatrix b Q.polarBilin
+  have h : LinearMap.BilinForm.toMatrix b (Q.toBilin b).flip =
+      LinearMap.BilinForm.toMatrix' G.orderedSignForm + Matrix.diagonal (fun i ↦ Q (b i)) := by
+    ext i j
+    simp only [LinearMap.BilinForm.toMatrix_apply, LinearMap.flip_apply, QuadraticMap.toBilin_apply,
+      Matrix.add_apply, LinearMap.BilinForm.toMatrix'_apply, Matrix.orderedSignForm_single_single,
+      G, Matrix.diagonal_apply, QuadraticMap.polarBilin_apply_apply]
+    by_cases he : j = i
     · subst j
-      simp [QuadraticMap.toBilin_apply]
-    · simp [QuadraticMap.toBilin_apply, h, Ne.symm h, QuadraticMap.polar_comm Q (b j) (b i)]
-  conv_lhs =>
-    rw [← LinearMap.flip_apply, ← Matrix.toBilin_toMatrix b (Q.toBilin b).flip,
-      Matrix.toBilin_apply]
-  simp only [LinearMap.BilinForm.toMatrix_apply, LinearMap.flip_apply, entry, mul_add, add_mul,
-    Finset.sum_add_distrib, mul_ite, ite_mul, mul_zero, zero_mul, Finset.sum_ite_eq,
-    Finset.mem_univ, ite_true, Matrix.orderedSignForm_apply, Module.Basis.equivFun_apply]
+      simp
+    · simp [he, Ne.symm he, QuadraticMap.polar_comm Q (b j) (b i)]
+  rw [← LinearMap.flip_apply, LinearMap.BilinForm.apply_eq_dotProduct_toMatrix_mulVec b, h,
+    Matrix.add_mulVec, dotProduct_add, ← Matrix.toBilin'_apply', Matrix.toBilin'_toMatrix']
+  simp only [Module.Basis.equivFun_apply, G, dotProduct, Matrix.mulVec_diagonal, mul_assoc]
 
 /-- The quadratic sign and the ordered sign of the polar matrix differ by the coboundary
 of the normalized cochain `signCochain`. -/
