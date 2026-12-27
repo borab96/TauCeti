@@ -555,10 +555,12 @@ theorem map_realModel_toRealModel :
   rw [realModel, realModel, ← Submodule.map_comp, hmap, Submodule.map_comp,
     ← LinearEquiv.restrictScalars_toLinearMap, e.map_carrier]
 
--- The two scalar-restriction spellings have different simp keys. In this spelling the
--- composition and inverse laws would rewrite the extension before scalar restriction normalizes.
+-- Both scalar-restriction patterns must be exported. Otherwise simp can rewrite a composite
+-- or inverse before the restriction on the equivalence normalizes to one on the linear map.
+/-- The real extension carries the source lattice onto the target when regarded as a
+`ℤ`-linear equivalence by restriction of scalars. -/
 @[simp↓]
-private theorem map_realModel_toRealModel_restrictScalars :
+theorem map_realModel_toRealModel_restrictScalars :
     (M.realModel h).map ((e.toRealModel h).toLinearEquiv.restrictScalars ℤ).toLinearMap =
       M'.realModel (e.isPosDef_iff.mp h) := by
   rw [LinearEquiv.restrictScalars_toLinearMap, map_realModel_toRealModel]
@@ -568,9 +570,9 @@ embedded target lattice. -/
 @[simp↓]
 theorem toRealModel_mem_realModel_iff (x : M.RealModelSpace h) :
     e.toRealModel h x ∈ M'.realModel (e.isPosDef_iff.mp h) ↔ x ∈ M.realModel h := by
-  rw [← e.map_realModel_toRealModel_restrictScalars h, Submodule.mem_map_equiv]
-  change (e.toRealModel h).symm (e.toRealModel h x) ∈ M.realModel h ↔ x ∈ M.realModel h
-  rw [LinearIsometryEquiv.symm_apply_apply]
+  rw [← e.map_realModel_toRealModel_restrictScalars h, Submodule.mem_map_equiv,
+    ← LinearIsometryEquiv.coe_toLinearEquiv, ← LinearEquiv.restrictScalars_apply ℤ _ x,
+    LinearEquiv.symm_apply_apply]
 
 /-- The inverse real extension preserves and reflects membership in the embedded lattices. -/
 @[simp↓]
