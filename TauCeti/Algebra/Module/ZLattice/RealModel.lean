@@ -489,23 +489,23 @@ theorem realModelMap_ofRealModel_apply (f : M.RealModelSpace hM ≃ₗᵢ[ℝ] M
 variable (e : Isometry M M') (h : M.IsPosDef)
 
 /-- The real linear isometry extending a lattice isometry `e`. It acts by `1 ⊗ x ↦ 1 ⊗ e x`
-and carries the embedded source lattice onto the target. The construction uses
-`LinearEquiv.baseChange` and the form compatibility of
-`LinearMap.BilinForm.IsometryEquiv.baseChange`. -/
+and carries the embedded source lattice onto the target. -/
 noncomputable def toRealModel :
     M.RealModelSpace h ≃ₗᵢ[ℝ] M'.RealModelSpace (e.isPosDef_iff.mp h) :=
-  let g : M.RealModelSpace h ≃ₗ[ℝ] M'.RealModelSpace (e.isPosDef_iff.mp h) :=
-    (e : V ≃ₗ[ℚ] W).baseChange ℚ ℝ V W
-  g.isometryOfInner fun x y ↦ by
+  -- `LinearMap.BilinForm.IsometryEquiv.baseChange` supplies both the map and the form identity.
+  let g := e.toIsometryEquiv.baseChange ℝ
+  let f : M.RealModelSpace h ≃ₗ[ℝ] M'.RealModelSpace (e.isPosDef_iff.mp h) := g.toLinearEquiv
+  f.isometryOfInner fun x y ↦ by
     rw [RealModelSpace.inner_def, RealModelSpace.inner_def]
-    exact e.toIsometryEquiv.baseChange_map_app x y
+    exact g.map_app y x
 
 /-- The underlying linear equivalence of the real extension is the scalar extension of the
 underlying rational linear equivalence. -/
 theorem toLinearEquiv_toRealModel :
     (e.toRealModel h).toLinearEquiv = (e : V ≃ₗ[ℚ] W).baseChange ℚ ℝ V W := by
   unfold toRealModel
-  exact LinearEquiv.isometryOfInner_toLinearEquiv _ _
+  exact (LinearEquiv.isometryOfInner_toLinearEquiv _ _).trans
+    e.toIsometryEquiv.toLinearEquiv_baseChange
 
 /-- On pure tensors the real extension acts on the rational factor. -/
 @[simp↓]
@@ -547,20 +547,36 @@ theorem map_realModel_toRealModel :
       (M.realModelMap h).restrictScalars ℤ =
       (M'.realModelMap (e.isPosDef_iff.mp h)).restrictScalars ℤ ∘ₗ
         (e : V ≃ₗ[ℚ] W).toLinearMap.restrictScalars ℤ := by
-    have hcomp := congrArg (LinearMap.restrictScalars ℤ)
-      ((e : V ≃ₗ[ℚ] W).toLinearMap.lTensor_comp_mk ℝ (1 : ℝ))
-    rw [LinearMap.restrictScalars_comp, LinearMap.restrictScalars_comp] at hcomp
-    rw [toLinearEquiv_toRealModel, realModelMap, realModelMap]
-    exact hcomp
+    apply LinearMap.ext
+    intro x
+    simp only [LinearMap.comp_apply, LinearMap.restrictScalars_apply,
+      LinearEquiv.coe_toLinearMap, LinearIsometryEquiv.coe_toLinearEquiv,
+      coe_toLinearEquiv, toRealModel_realModelMap]
   rw [realModel, realModel, ← Submodule.map_comp, hmap, Submodule.map_comp,
     ← LinearEquiv.restrictScalars_toLinearMap, e.map_carrier]
 
--- Match scalar restriction on the equivalence before simp rewrites the extension underneath it.
+-- The two scalar-restriction spellings have different simp keys. In this spelling the
+-- composition and inverse laws would rewrite the extension before scalar restriction normalizes.
 @[simp↓]
 private theorem map_realModel_toRealModel_restrictScalars :
     (M.realModel h).map ((e.toRealModel h).toLinearEquiv.restrictScalars ℤ).toLinearMap =
       M'.realModel (e.isPosDef_iff.mp h) := by
   rw [LinearEquiv.restrictScalars_toLinearMap, map_realModel_toRealModel]
+
+/-- A real vector belongs to the embedded lattice exactly when its image belongs to the
+embedded target lattice. -/
+@[simp↓]
+theorem toRealModel_mem_realModel_iff (x : M.RealModelSpace h) :
+    e.toRealModel h x ∈ M'.realModel (e.isPosDef_iff.mp h) ↔ x ∈ M.realModel h := by
+  rw [← e.map_realModel_toRealModel_restrictScalars h, Submodule.mem_map_equiv]
+  change (e.toRealModel h).symm (e.toRealModel h x) ∈ M.realModel h ↔ x ∈ M.realModel h
+  rw [LinearIsometryEquiv.symm_apply_apply]
+
+/-- The inverse real extension preserves and reflects membership in the embedded lattices. -/
+@[simp↓]
+theorem toRealModel_symm_mem_realModel_iff (y : M'.RealModelSpace (e.isPosDef_iff.mp h)) :
+    (e.toRealModel h).symm y ∈ M.realModel h ↔ y ∈ M'.realModel (e.isPosDef_iff.mp h) := by
+  rw [← e.toRealModel_mem_realModel_iff h, LinearIsometryEquiv.apply_symm_apply]
 
 /-- Restricting the extension recovers the original rational isometry. -/
 @[simp↓]
@@ -570,7 +586,7 @@ theorem ofRealModel_toRealModel (hM : M.IsPosDef) :
   apply M'.realModelMap_injective (e.isPosDef_iff.mp hM)
   rw [realModelMap_ofRealModel_apply, toRealModel_realModelMap]
 
-/-- Extending the restriction recovers the original ambient real isometry. -/
+/-- Extending the restriction recovers the original ambient real linear isometry. -/
 @[simp]
 theorem _root_.LinearIsometryEquiv.toRealModel_ofRealModel
     (f : M.RealModelSpace hM ≃ₗᵢ[ℝ] M'.RealModelSpace hM')
@@ -582,14 +598,12 @@ theorem _root_.LinearIsometryEquiv.toRealModel_ofRealModel
     (fun x ↦ by
       simp only [LinearEquiv.coe_toLinearMap, LinearIsometryEquiv.coe_toLinearEquiv,
         toRealModel_realModelMap, realModelMap_ofRealModel_apply])
-  exact LinearIsometryEquiv.ext fun x ↦ by
-    simpa only [LinearEquiv.coe_toLinearMap, LinearIsometryEquiv.coe_toLinearEquiv]
-      using LinearMap.congr_fun hfg x
+  exact LinearIsometryEquiv.toLinearEquiv_injective (LinearEquiv.toLinearMap_injective hfg)
 
 variable (hM hM')
 
-/-- Isometries of the positive definite integral lattices correspond to ambient real isometries
-carrying the embedded source lattice onto the target lattice. -/
+/-- Isometries of positive definite integral lattices correspond to ambient real linear
+isometries carrying the embedded source lattice onto the target lattice. -/
 noncomputable def realModelEquiv :
     Isometry M M' ≃ {f : M.RealModelSpace hM ≃ₗᵢ[ℝ] M'.RealModelSpace hM' //
       (M.realModel hM).map (f.toLinearEquiv.restrictScalars ℤ).toLinearMap =
@@ -611,6 +625,17 @@ theorem realModelEquiv_symm_apply
     (f : {f : M.RealModelSpace hM ≃ₗᵢ[ℝ] M'.RealModelSpace hM' //
       (M.realModel hM).map (f.toLinearEquiv.restrictScalars ℤ).toLinearMap = M'.realModel hM'}) :
     (realModelEquiv hM hM').symm f = ofRealModel f.val f.property := (rfl)
+
+/-- The correspondence sends the restriction of a lattice-preserving real linear isometry
+back to that isometry, bundled with its lattice-image equality. -/
+@[simp]
+theorem _root_.LinearIsometryEquiv.realModelEquiv_ofRealModel
+    {hM : M.IsPosDef} {hM' : M'.IsPosDef}
+    (f : M.RealModelSpace hM ≃ₗᵢ[ℝ] M'.RealModelSpace hM')
+    (hf : (M.realModel hM).map (f.toLinearEquiv.restrictScalars ℤ).toLinearMap =
+      M'.realModel hM') :
+    realModelEquiv hM hM' (ofRealModel f hf) = ⟨f, hf⟩ :=
+  (realModelEquiv hM hM').apply_symm_apply ⟨f, hf⟩
 
 /-- The identity extends to the identity. -/
 @[simp]
