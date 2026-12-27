@@ -16,7 +16,11 @@ are the values `⟨y, y⟩` for `y ∈ Lᵛ` with `y + L = c`.  For an even latt
 modulo `2`: translating `y` by `l ∈ L` adds `2⟨y, l⟩ + ⟨l, l⟩`, and both terms are even integers.
 Equivalently, the half-norm `q_L(c) = ⟨y, y⟩ / 2 mod ℤ` is well defined.
 
-When the form is moreover positive semidefinite, the norms of a class are nonnegative, so a
+Even for an odd lattice, the discriminant pairing determines the norms modulo `1`.
+If they are bounded below, their integer parts have a least element, giving a least norm.
+In particular every class has a minimum when the form is positive semidefinite.
+
+For an even positive semidefinite lattice the norms of a class are nonnegative, so a
 representative of norm less than `2` is already shortest in its class: every other norm differs
 from it by an even integer and cannot drop below zero.  This determines the minimum norms `4/3`
 and `3/2` of the minuscule classes of `E₆` and `E₇`.
@@ -25,6 +29,12 @@ and `3/2` of the minuscule classes of `E₆` and `E₇`.
 
 * `TauCeti.IntegralLattice.IsEven.exists_form_self_eq_add_two_mul`: two dual vectors in one
   discriminant class of an even lattice have norms differing by an even integer.
+* `TauCeti.IntegralLattice.exists_isLeast_form_self_of_bddBelow`: every discriminant class with
+  norms bounded below has a minimum. This applies to all classes of a positive semidefinite
+  lattice by `TauCeti.IntegralLattice.IsPosSemidef.exists_isLeast_form_self`.
+* `TauCeti.IntegralLattice.IsEven.existsUnique_half_form_self_eq_add_of_le`: in one class of
+  an even lattice, half-norms differ from the minimum half-norm, when it exists, by natural
+  numbers.
 * `TauCeti.IntegralLattice.IsPosSemidef.isLeast_form_self_zero`: the zero class of a positive
   semidefinite lattice has minimum norm `0`.
 * `TauCeti.IntegralLattice.IsPosSemidef.isLeast_form_self_of_form_self_lt_two`: in an even
@@ -61,6 +71,57 @@ theorem IsEven.exists_form_self_eq_add_two_mul (hL : L.IsEven) {x y : L.dualCarr
   obtain ⟨k, hk⟩ := hq
   rw [zsmul_eq_mul, mul_one] at hk
   exact ⟨-k, by push_cast; linarith⟩
+
+/-- In any discriminant class whose norms are bounded below, some vector attains the
+least norm. All the norms have the same fractional part, so it suffices to minimize
+their integer parts. -/
+theorem exists_isLeast_form_self_of_bddBelow {c : L.DiscriminantGroup}
+    (h : BddBelow {q : ℚ | ∃ x : L.dualCarrier,
+      Submodule.Quotient.mk x = c ∧ L.form x x = q}) :
+    ∃ m, IsLeast {q : ℚ | ∃ x : L.dualCarrier,
+      Submodule.Quotient.mk x = c ∧ L.form x x = q} m := by
+  obtain ⟨z, hz⟩ := Submodule.Quotient.mk_surjective L.carrierInDual c
+  let S := {q : ℚ | ∃ x : L.dualCarrier, Submodule.Quotient.mk x = c ∧ L.form x x = q}
+  have hS : S.Nonempty := ⟨_, z, hz, rfl⟩
+  have hb := Int.floor_mono.map_bddBelow h
+  obtain ⟨_, ⟨x, hx, rfl⟩, hfloor⟩ :=
+    Int.csInf_mem (hS.image Int.floor) hb
+  refine ⟨_, ⟨x, hx, rfl⟩, ?_⟩
+  rintro _ ⟨y, hy, rfl⟩
+  have hxy : ⌊L.form x x⌋ ≤ ⌊L.form y y⌋ :=
+    hfloor.le.trans (csInf_le hb ⟨_, ⟨y, hy, rfl⟩, rfl⟩)
+  have heq := congrArg (fun a ↦ L.discriminantPairing a a) (hy.trans hx.symm)
+  rw [discriminantPairing_mk, discriminantPairing_mk, AddCircle.coe_eq_coe_iff_exists_zsmul] at heq
+  obtain ⟨k, hk⟩ := heq
+  rw [zsmul_eq_mul, mul_one, eq_sub_iff_add_eq'] at hk
+  rw [← hk, Int.floor_add_intCast, le_add_iff_nonneg_right] at hxy
+  rw [← hk, le_add_iff_nonneg_right]
+  exact_mod_cast hxy
+
+/-- Every discriminant class of a positive semidefinite lattice has a least norm. -/
+theorem IsPosSemidef.exists_isLeast_form_self (hP : L.IsPosSemidef)
+    (c : L.DiscriminantGroup) :
+    ∃ m, IsLeast {q : ℚ | ∃ x : L.dualCarrier,
+      Submodule.Quotient.mk x = c ∧ L.form x x = q} m := by
+  apply exists_isLeast_form_self_of_bddBelow
+  refine ⟨0, ?_⟩
+  rintro _ ⟨x, _, rfl⟩
+  exact L.isPosSemidef_iff.mp hP x
+
+/-- For two representatives of a class of an even lattice, the larger half-norm is the
+smaller one plus a unique natural number. Taking `x` shortest gives the grade of `y`
+relative to the minimum in its class. -/
+theorem IsEven.existsUnique_half_form_self_eq_add_of_le (hL : L.IsEven)
+    {x y : L.dualCarrier}
+    (h : (Submodule.Quotient.mk x : L.DiscriminantGroup) = Submodule.Quotient.mk y)
+    (hle : L.form x x ≤ L.form y y) :
+    ∃! n : ℕ, L.form y y / 2 = L.form x x / 2 + n := by
+  obtain ⟨k, hk⟩ := hL.exists_form_self_eq_add_two_mul h
+  have hk₀ : (0 : ℚ) ≤ k := by linarith
+  obtain ⟨n, rfl⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ k by exact_mod_cast hk₀)
+  push_cast at hk
+  have hn : L.form y y / 2 = L.form x x / 2 + n := by linarith
+  exact ⟨n, hn, fun m hm ↦ Nat.cast_injective (add_left_cancel (hm.symm.trans hn))⟩
 
 /-- **The zero discriminant class of a positive semidefinite lattice has minimum norm `0`**,
 attained by the zero vector. -/
