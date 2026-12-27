@@ -6,7 +6,9 @@ Authors: The Tau Ceti contributors
 module
 
 public import Mathlib.LinearAlgebra.QuadraticForm.Basis
-public import TauCeti.LinearAlgebra.Matrix.OrderedSignCover.Isometry
+public import Mathlib.RingTheory.Binomial
+public import TauCeti.LinearAlgebra.Matrix.OrderedSignCover
+import TauCeti.RingTheory.Binomial
 
 /-!
 # Signs of integral quadratic forms in an ordered basis
@@ -19,8 +21,8 @@ The cochain `x ↦ (-1) ^ Q x` thus relates this cocycle to its transpose.
 
 In finite rank `QuadraticForm.toBilin_swap_eq_orderedSignForm_add` identifies the difference
 of the two exponents over `ℤ`. It is the diagonal pairing with entries `Q (b i)`, half the
-diagonal of the polar matrix. The sign of its quadratic refinement is the cochain relating
-the two factor sets (`QuadraticForm.signFactorSet_mul_signCochain_add`).
+diagonal of the polar matrix. The binomial cochain `QuadraticForm.signCochain` corrects
+this difference (`QuadraticForm.signFactorSet_mul_signCochain_add`).
 -/
 
 public section
@@ -29,12 +31,12 @@ open TauCeti Multiplicative
 
 namespace QuadraticForm
 
-variable {ι M : Type*} [AddCommGroup M] [Module ℤ M]
-    (Q : QuadraticForm ℤ M) (b : Module.Basis ι ℤ M)
+variable {ι M : Type*}
 
 section Ordered
 
-variable [LinearOrder ι]
+variable [AddCommGroup M] [Module ℤ M] [LinearOrder ι]
+  (Q : QuadraticForm ℤ M) (b : Module.Basis ι ℤ M)
 
 attribute [local instance] trivialMulDistribMulAction
 
@@ -52,8 +54,19 @@ noncomputable def signFactorSet : FactorSet (Multiplicative M) ℤˣ :=
 `signFactorSet_self` directly. -/
 theorem signFactorSet_apply (x y : M) :
     Q.signFactorSet b (ofAdd x, ofAdd y) = (Q.toBilin b y x).negOnePow := by
-  rw [signFactorSet, FactorSet.ofBimultiplicative_apply]
-  rfl
+  simp only [signFactorSet, FactorSet.ofBimultiplicative_apply, MonoidHom.mk'_apply, toAdd_ofAdd]
+
+/-- The sign is multiplicative under addition in the first argument. -/
+theorem signFactorSet_add_left (x y z : M) :
+    Q.signFactorSet b (ofAdd (x + y), ofAdd z) =
+      Q.signFactorSet b (ofAdd x, ofAdd z) * Q.signFactorSet b (ofAdd y, ofAdd z) := by
+  simp only [signFactorSet_apply, map_add, Int.negOnePow_add]
+
+/-- The sign is multiplicative under addition in the second argument. -/
+theorem signFactorSet_add_right (x y z : M) :
+    Q.signFactorSet b (ofAdd x, ofAdd (y + z)) =
+      Q.signFactorSet b (ofAdd x, ofAdd y) * Q.signFactorSet b (ofAdd x, ofAdd z) := by
+  simp only [signFactorSet_apply, map_add, LinearMap.add_apply, Int.negOnePow_add]
 
 /-- The diagonal sign records the parity of the quadratic form. -/
 @[simp]
@@ -68,8 +81,9 @@ theorem signFactorSet_div_swap (x y : M) :
       (Q.polarBilin x y).negOnePow := by
   rw [signFactorSet_apply, signFactorSet_apply, div_eq_mul_inv, Int.units_inv_eq_self,
     ← Int.negOnePow_add, add_comm]
-  conv_rhs => rw [← Q.toQuadraticMap_toBilin b, LinearMap.BilinMap.polarBilin_toQuadraticMap]
-  rfl
+  conv_rhs =>
+    rw [← Q.toQuadraticMap_toBilin b, QuadraticMap.polarBilin_apply_apply,
+      LinearMap.BilinMap.polar_toQuadraticMap]
 
 /-- The sign of `Q` itself is the cochain relating the factor set to its transpose. -/
 theorem signFactorSet_mul_negOnePow_add (x y : M) :
@@ -81,23 +95,38 @@ theorem signFactorSet_mul_negOnePow_add (x y : M) :
 
 end Ordered
 
-variable [Fintype ι]
+section Cochain
 
-/-- The change of section from the quadratic sign to the ordered sign of the polar matrix.
-The binomial coefficient is the integer-valued polynomial `n (n - 1) / 2` on all of `ℤ`. -/
+variable [AddCommMonoid M] [Module ℤ M]
+  (Q : QuadraticForm ℤ M) (b : Module.Basis ι ℤ M)
+
+/-- The sign of the sum of the binomial terms weighted by `Q (b i)`. Only the finite support
+of `b.repr x` contributes, even for an infinite basis. The binomial coefficient is the
+integer-valued polynomial `n (n - 1) / 2` on all of `ℤ`. -/
 noncomputable def signCochain (x : M) : ℤˣ :=
-  (∑ i, Q (b i) * Ring.choose (b.equivFun x i) 2).negOnePow
+  ((b.repr x).sum fun i n ↦ Q (b i) * Ring.choose n 2).negOnePow
 
 /-- Compute the cochain in the given basis, independently of any order on its indices. -/
 theorem signCochain_apply (x : M) :
-    Q.signCochain b x = (∑ i, Q (b i) * Ring.choose (b.equivFun x i) 2).negOnePow :=
+    Q.signCochain b x = ((b.repr x).sum fun i n ↦ Q (b i) * Ring.choose n 2).negOnePow :=
   (rfl)
 
 @[simp]
 theorem signCochain_zero : Q.signCochain b 0 = 1 := by
   simp [signCochain]
 
-variable [LinearOrder ι]
+/-- On a multiple of a basis vector only its own binomial term contributes. -/
+@[simp]
+theorem signCochain_smul_basis (i : ι) (n : ℤ) :
+    Q.signCochain b (n • b i) = (Q (b i) * Ring.choose n 2).negOnePow := by
+  rw [signCochain_apply, ← b.repr_symm_single, LinearEquiv.apply_symm_apply,
+    Finsupp.sum_single_index]
+  simp
+
+end Cochain
+
+variable [AddCommGroup M] [Module ℤ M] [Fintype ι] [LinearOrder ι]
+  (Q : QuadraticForm ℤ M) (b : Module.Basis ι ℤ M)
 
 /-- The exponent of the quadratic sign is the strictly lower triangular pairing of the polar
 matrix plus the diagonal pairing with coefficients `Q (b i)`. -/
@@ -126,19 +155,18 @@ theorem signFactorSet_mul_signCochain_add (x y : M) :
       Q.signCochain b x * Q.signCochain b y *
         Matrix.signFactorSet (LinearMap.BilinForm.toMatrix b Q.polarBilin)
           (ofAdd (b.equivFun x), ofAdd (b.equivFun y)) := by
-  let D := Matrix.diagonal fun i ↦ Q (b i)
-  have hD (a c : ι → ℤ) : D.orderedSignForm a c = 0 := by
-    rw [Matrix.orderedSignForm_apply]
-    refine Finset.sum_eq_zero fun i _ ↦ Finset.sum_eq_zero fun j _ ↦ ?_
-    split_ifs with h
-    · simp [D, Matrix.diagonal_apply_ne _ h.ne']
-    · rfl
-  -- The refinement of this diagonal matrix polarizes to exactly the missing pairing.
-  have h := D.quadraticRefinement_add (b.equivFun x) (b.equivFun y)
-  simp only [Matrix.quadraticRefinement_def, hD, zero_add, D, Matrix.diagonal_apply_eq] at h
+  have cochain (z : M) : Q.signCochain b z =
+      (∑ i, Q (b i) * Ring.choose (b.equivFun z i) 2).negOnePow := by
+    rw [signCochain_apply, Module.Basis.equivFun_apply, Finsupp.sum_fintype _ _ (by simp)]
+  -- The binomial addition formula contributes the missing diagonal pairing once more.
+  have cross (i : ι) :
+      Q (b i) * (b.equivFun x i * b.equivFun y i) =
+        b.equivFun x i * Q (b i) * b.equivFun y i := by
+    rw [← mul_assoc, mul_comm (Q (b i))]
   simp only [signFactorSet_apply, toBilin_swap_eq_orderedSignForm_add,
-    Matrix.signFactorSet_apply, Matrix.orderedSign_apply, toAdd_ofAdd,
-    signCochain_apply, map_add, h, Int.negOnePow_add]
+    Matrix.signFactorSet_apply, Matrix.orderedSign_apply, toAdd_ofAdd, cochain,
+    map_add, Pi.add_apply, TauCeti.Ring.add_choose_two (R := ℤ) (Commute.all _ _),
+    mul_add, cross, Finset.sum_add_distrib, Int.negOnePow_add]
   rw [mul_mul_mul_comm, Int.units_mul_self, mul_one, mul_comm]
 
 end QuadraticForm
