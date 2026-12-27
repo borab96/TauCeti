@@ -32,10 +32,11 @@ mathematical standards and review checklist with these conventions.
 
 ### Private static review of research PRs
 
-Use Codex Cloud with a fresh GPT-6.2 Sol reviewer at `xhigh` per angle. Pin the PR head,
-base, fork roadmap, Mathlib and [TauCetiReview](https://github.com/TauCetiProject/TauCetiReview)
-for the round. Give each reviewer the shared protocol, the same PR evidence and its own
-rubric and references. Keep reviews read-only and private.
+For the initial review, use Codex Cloud with a fresh GPT-6.2 Sol reviewer at `xhigh` per angle.
+Pin the PR head, base, fork roadmap, Mathlib and
+[TauCetiReview](https://github.com/TauCetiProject/TauCetiReview) for the round.
+Give each reviewer the shared protocol, the same PR evidence and its own rubric and
+references. Keep reviews read-only and private.
 
 1. Run **correctness** alone. Continue only on a valid `approve` for this head. If the
    reviewer requests changes, blocks, fails or returns no verdict, stop here.
@@ -43,7 +44,22 @@ rubric and references. Keep reviews read-only and private.
    generality, placement, naming, documentation, proof quality and quality pass. Keep
    reviewers blind to each other’s findings.
 3. Collect all verdicts. Preserve blocks and change requests. Report missing results as
-   incomplete. A new PR head starts again with correctness.
+   incomplete. Keep each Cloud conversation ID and accepted reviewer ID with the verdict.
+
+### Follow-up on a revised research PR
+
+- Review only the changes since the last reviewed revision. Resume the original correctness
+  reviewer first in the same Cloud conversation. Supply the exact diff and its base and head,
+  or the candidate file hashes and verify them against GitHub after the push.
+- After correctness approves the changes, resume only the original reviewers whose findings
+  or rubrics are affected. Run those follow-ups in parallel. Use `collaboration.followup_task`
+  from the original reviewer’s parent conversation. Never start a full review for routine
+  revisions or silently substitute a new reviewer.
+- Carry forward unaffected approvals with the revision they cover. Distinguish them from
+  fresh decisions on the diff. Preserve outstanding findings until the original reviewer
+  clears them. If a reviewer is unavailable, flag that gap before arranging a replacement.
+- Recheck the affected Lean code, clients and Q1–Q5. Update the existing scorecard in place
+  when posting was requested.
 
 ## Before you write code
 
