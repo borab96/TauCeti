@@ -32,9 +32,10 @@ and `3/2` of the minuscule classes of `E₆` and `E₇`.
 * `TauCeti.IntegralLattice.exists_isLeast_form_self_of_bddBelow`: every discriminant class with
   norms bounded below has a minimum. This applies to all classes of a positive semidefinite
   lattice by `TauCeti.IntegralLattice.IsPosSemidef.exists_isLeast_form_self`.
-* `TauCeti.IntegralLattice.IsEven.existsUnique_half_form_self_eq_add_of_le`: in one class of
-  an even lattice, half-norms differ from the minimum half-norm, when it exists, by natural
-  numbers.
+* `TauCeti.IntegralLattice.IsEven.existsUnique_form_self_div_two_eq_add_natCast_of_le` compares any
+  two representatives of one class of an even lattice. The larger half-norm is the smaller
+  one plus a unique natural number. Choosing a shortest representative as the reference
+  gives the grade above the minimum.
 * `TauCeti.IntegralLattice.IsPosSemidef.isLeast_form_self_zero`: the zero class of a positive
   semidefinite lattice has minimum norm `0`.
 * `TauCeti.IntegralLattice.IsPosSemidef.isLeast_form_self_of_form_self_lt_two`: in an even
@@ -111,7 +112,7 @@ theorem IsPosSemidef.exists_isLeast_form_self (hP : L.IsPosSemidef)
 /-- For two representatives of a class of an even lattice, the larger half-norm is the
 smaller one plus a unique natural number. Taking `x` shortest gives the grade of `y`
 relative to the minimum in its class. -/
-theorem IsEven.existsUnique_half_form_self_eq_add_of_le (hL : L.IsEven)
+theorem IsEven.existsUnique_form_self_div_two_eq_add_natCast_of_le (hL : L.IsEven)
     {x y : L.dualCarrier}
     (h : (Submodule.Quotient.mk x : L.DiscriminantGroup) = Submodule.Quotient.mk y)
     (hle : L.form x x ≤ L.form y y) :
