@@ -5,8 +5,8 @@ Authors: The Tau Ceti contributors
 -/
 module
 
-public import TauCeti.LinearAlgebra.IntegralLattice.Discriminant.CosetNorm
-public import TauCeti.LinearAlgebra.IntegralLattice.Discriminant.CosetShell
+public import TauCeti.LinearAlgebra.IntegralLattice.Discriminant.Coset.Norm
+public import TauCeti.LinearAlgebra.IntegralLattice.Discriminant.Coset.Shell
 
 /-!
 # Energy above the minimum in a discriminant class
@@ -44,14 +44,18 @@ theorem minEnergy_eq_of_isLeast_form_self (hP : L.IsPosSemidef) {c : L.Discrimin
 theorem isLeast_minEnergy (hP : L.IsPosSemidef) (c : L.DiscriminantGroup) :
     IsLeast (Set.range fun x : CosetRep c ↦ L.norm x.val / 2) (hP.minEnergy c) := by
   obtain ⟨r, hr⟩ := hP.exists_isLeast_form_self c
-  rw [hP.minEnergy_eq_of_isLeast_form_self hr]
-  obtain ⟨x, hx, rfl⟩ := hr.1
-  refine ⟨⟨⟨x, hx⟩, by simp only [norm_apply]⟩, ?_⟩
-  rintro _ ⟨y, rfl⟩
-  simp only [L.norm_apply]
-  exact div_le_div_of_nonneg_right (hr.2 ⟨y.val, y.property, rfl⟩) (by norm_num)
+  have hs : (Set.range fun x : CosetRep c ↦ L.norm x.val) =
+      {q : ℚ | ∃ x : L.dualCarrier, Submodule.Quotient.mk x = c ∧ L.form x x = q} := by
+    ext q
+    simp [Set.mem_range, CosetRep, Subtype.exists, L.norm_apply]
+  have hm : Monotone (fun r : ℚ ↦ r / 2) :=
+    fun _ _ h ↦ div_le_div_of_nonneg_right h (by norm_num)
+  rw [hP.minEnergy_eq_of_isLeast_form_self hr,
+    Set.range_comp' (fun r : ℚ ↦ r / 2) (fun x : CosetRep c ↦ L.norm x.val), hs]
+  exact hm.map_isLeast hr
 
 /-- The minimum energy of each class is nonnegative. -/
+@[simp]
 theorem minEnergy_nonneg (hP : L.IsPosSemidef) (c : L.DiscriminantGroup) :
     0 ≤ hP.minEnergy c := by
   obtain ⟨x, hx⟩ := (hP.isLeast_minEnergy c).1
@@ -75,16 +79,8 @@ theorem coe_minEnergy (hP : L.IsPosSemidef) (hE : L.IsEven) (c : L.DiscriminantG
 theorem norm_div_two_eq_minEnergy_iff (hP : L.IsPosSemidef) {c : L.DiscriminantGroup}
     (x : CosetRep c) :
     L.norm x.val / 2 = hP.minEnergy c ↔ ∀ y : CosetRep c, L.norm x.val ≤ L.norm y.val := by
-  have hm := hP.isLeast_minEnergy c
-  constructor
-  · intro hx y
-    rw [← div_le_div_iff_of_pos_right (show (0 : ℚ) < 2 by norm_num), hx]
-    exact hm.2 ⟨y, rfl⟩
-  · intro hx
-    refine IsLeast.unique ?_ hm
-    refine ⟨⟨x, rfl⟩, ?_⟩
-    rintro _ ⟨y, rfl⟩
-    exact div_le_div_of_nonneg_right (hx y) (by norm_num)
+  rw [eq_comm, ← (hP.isLeast_minEnergy c).isLeast_iff_eq]
+  simp [IsLeast, mem_lowerBounds, div_le_div_iff_of_pos_right (show (0 : ℚ) < 2 by norm_num)]
 
 /-! ## Natural grading of an even lattice -/
 
@@ -112,8 +108,15 @@ theorem norm_div_two_eq_minEnergy_add_relativeEnergy (hP : L.IsPosSemidef) (hE :
 theorem relativeEnergy_eq_iff_mem_cosetShell (hP : L.IsPosSemidef) (hE : L.IsEven)
     {c : L.DiscriminantGroup} (x : CosetRep c) (n : ℕ) :
     hP.relativeEnergy hE x = n ↔ x ∈ cosetShell c (2 * (hP.minEnergy c + n)) := by
-  rw [mem_cosetShell, mul_comm, ← div_eq_iff (show (2 : ℚ) ≠ 0 by norm_num),
-    hP.norm_div_two_eq_minEnergy_add_relativeEnergy hE, add_right_inj, Nat.cast_inj]
+  rw [mem_cosetShell, ← Nat.cast_inj (R := ℚ)]
+  have h := hP.norm_div_two_eq_minEnergy_add_relativeEnergy hE x
+  constructor <;> intro heq <;> linarith only [h, heq]
+
+/-- The fiber of relative energy at `n` is the corresponding shifted norm shell. -/
+theorem setOf_relativeEnergy_eq_cosetShell (hP : L.IsPosSemidef) (hE : L.IsEven)
+    (c : L.DiscriminantGroup) (n : ℕ) :
+    {x : CosetRep c | hP.relativeEnergy hE x = n} = cosetShell c (2 * (hP.minEnergy c + n)) :=
+  Set.ext fun x ↦ hP.relativeEnergy_eq_iff_mem_cosetShell hE x n
 
 /-- Relative energy zero characterizes all shortest representatives. -/
 theorem relativeEnergy_eq_zero_iff (hP : L.IsPosSemidef) (hE : L.IsEven)
@@ -129,23 +132,25 @@ namespace Isometry
 variable {W : Type*} [AddCommGroup W] [Module ℚ W] {M : IntegralLattice W}
 
 /-- A lattice isometry preserves the minimum energy of each class. -/
-theorem minEnergy_discriminantGroupEquiv (e : Isometry L M) (hP : L.IsPosSemidef)
+@[simp]
+theorem minEnergy_discriminantGroupEquiv (e : Isometry L M) (hP : M.IsPosSemidef)
     (c : L.DiscriminantGroup) :
-    (e.isPosSemidef_iff.mp hP).minEnergy (e.discriminantGroupEquiv c) = hP.minEnergy c := by
-  obtain ⟨r, hr⟩ := hP.exists_isLeast_form_self c
-  rw [hP.minEnergy_eq_of_isLeast_form_self hr]
-  exact (e.isPosSemidef_iff.mp hP).minEnergy_eq_of_isLeast_form_self
+    hP.minEnergy (e.discriminantGroupEquiv c) = (e.isPosSemidef_iff.mpr hP).minEnergy c := by
+  obtain ⟨r, hr⟩ := (e.isPosSemidef_iff.mpr hP).exists_isLeast_form_self c
+  rw [(e.isPosSemidef_iff.mpr hP).minEnergy_eq_of_isLeast_form_self hr]
+  exact hP.minEnergy_eq_of_isLeast_form_self
     ((e.isLeast_form_self_iff_of_discriminantGroupEquiv_eq rfl).mpr hr)
 
 /-- Transport of representatives under a lattice isometry preserves relative energy. -/
-theorem relativeEnergy_cosetRepEquiv (e : Isometry L M) (hP : L.IsPosSemidef) (hE : L.IsEven)
+@[simp]
+theorem relativeEnergy_cosetRepEquiv (e : Isometry L M) (hP : M.IsPosSemidef) (hE : M.IsEven)
     {c : L.DiscriminantGroup} (x : CosetRep c) :
-    (e.isPosSemidef_iff.mp hP).relativeEnergy (e.isEven_iff.mp hE) (e.cosetRepEquiv c x) =
-      hP.relativeEnergy hE x := by
-  rw [(e.isPosSemidef_iff.mp hP).relativeEnergy_eq_iff_mem_cosetShell,
-    e.minEnergy_discriminantGroupEquiv hP, mem_cosetShell, e.coe_cosetRepEquiv_apply,
-    e.coe_dualCarrierEquiv_apply, e.norm_apply, ← mem_cosetShell,
-    ← hP.relativeEnergy_eq_iff_mem_cosetShell hE]
+    hP.relativeEnergy hE (e.cosetRepEquiv c x) =
+      (e.isPosSemidef_iff.mpr hP).relativeEnergy (e.isEven_iff.mpr hE) x := by
+  rw [hP.relativeEnergy_eq_iff_mem_cosetShell, e.minEnergy_discriminantGroupEquiv]
+  have hx := ((e.isPosSemidef_iff.mpr hP).relativeEnergy_eq_iff_mem_cosetShell
+    (e.isEven_iff.mpr hE) x _).mp rfl
+  simpa only [e.coe_cosetShellEquiv_apply] using (e.cosetShellEquiv c _ ⟨x, hx⟩).property
 
 end Isometry
 

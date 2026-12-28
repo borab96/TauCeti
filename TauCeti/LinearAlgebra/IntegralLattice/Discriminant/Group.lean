@@ -32,6 +32,10 @@ equivalence of discriminant groups.  The construction respects identity, inverse
 * `TauCeti.IntegralLattice.carrierInDualBasis`: a carrier basis, regarded as a basis of its copy
   inside the dual carrier.
 * `TauCeti.IntegralLattice.DiscriminantGroup`: the quotient `Lᵛ / L`.
+* `TauCeti.IntegralLattice.CosetRep`: the dual vectors representing a fixed class, identified
+  with the original lattice in the trivial class by `TauCeti.IntegralLattice.cosetRepZeroEquiv`.
+* `TauCeti.IntegralLattice.Isometry.cosetRepEquiv`: transport of these representatives to the
+  corresponding class of an isometric lattice.
 * `TauCeti.IntegralLattice.instFiniteDiscriminantGroup`: finiteness in the nondegenerate case.
 * `TauCeti.IntegralLattice.finite_discriminantGroup_iff_nondegenerate`: finiteness holds exactly
   in the nondegenerate case.
@@ -108,11 +112,36 @@ the inverse image of the original carrier. -/
 abbrev DiscriminantGroup (L : IntegralLattice V) : Type u :=
   L.dualCarrier ⧸ L.carrierInDual
 
+/-- Dual vectors representing the discriminant class `c`. -/
+abbrev CosetRep {L : IntegralLattice V} (c : L.DiscriminantGroup) :=
+  {x : L.dualCarrier // Submodule.Quotient.mk x = c}
+
 /-- A representative defines the zero discriminant class exactly when its ambient vector belongs
 to the original carrier. -/
 theorem discriminantGroup_mk_eq_zero_iff (L : IntegralLattice V) (x : L.dualCarrier) :
     (Submodule.Quotient.mk x : L.DiscriminantGroup) = 0 ↔ (x : V) ∈ L.carrier := by
   rw [Submodule.Quotient.mk_eq_zero, L.mem_carrierInDual_iff]
+
+/-- Representatives of the zero discriminant class are exactly the original lattice vectors. -/
+def cosetRepZeroEquiv (L : IntegralLattice V) : CosetRep (0 : L.DiscriminantGroup) ≃ L :=
+  (Equiv.subtypeEquivRight
+    (q := fun x ↦ x ∈ L.carrier.comap L.dualCarrier.subtype)
+    (fun x ↦ by rw [L.discriminantGroup_mk_eq_zero_iff, Submodule.mem_comap,
+      Submodule.subtype_apply])).trans (Submodule.comapSubtypeEquivOfLe L.le_dualCarrier).toEquiv
+
+/-- The identification of the zero class with the lattice preserves the ambient vector. -/
+@[simp]
+theorem coe_cosetRepZeroEquiv_apply (L : IntegralLattice V)
+    (x : CosetRep (0 : L.DiscriminantGroup)) :
+    (L.cosetRepZeroEquiv x : V) = x.val := by
+  rw [cosetRepZeroEquiv, Equiv.trans_apply, Equiv.subtypeEquivRight_apply,
+    LinearEquiv.coe_toEquiv, Submodule.comapSubtypeEquivOfLe_apply_coe]
+
+/-- The inverse identification takes a lattice vector to itself in the trivial class. -/
+@[simp]
+theorem coe_cosetRepZeroEquiv_symm_apply (L : IntegralLattice V) (x : L) :
+    ((L.cosetRepZeroEquiv.symm x).val : V) = x := by
+  rw [← coe_cosetRepZeroEquiv_apply, Equiv.apply_symm_apply]
 
 /-- Two representatives define the same discriminant class exactly when their difference belongs
 to the original carrier. -/
@@ -183,6 +212,30 @@ theorem discriminantGroupEquiv_mk_eq_mk_of_apply_eq (e : Isometry L M)
     e.discriminantGroupEquiv (Submodule.Quotient.mk x) = Submodule.Quotient.mk y := by
   rw [e.discriminantGroupEquiv_mk]
   exact congrArg Submodule.Quotient.mk (Subtype.ext ((e.coe_dualCarrierEquiv_apply x).trans h))
+
+/-- Restriction of the dual-carrier equivalence to representatives of one class. -/
+def cosetRepEquiv (e : Isometry L M) (c : L.DiscriminantGroup) :
+    CosetRep c ≃ CosetRep (e.discriminantGroupEquiv c) :=
+  e.dualCarrierEquiv.toEquiv.subtypeEquiv
+    (p := fun x ↦ Submodule.Quotient.mk x = c)
+    (q := fun y ↦ Submodule.Quotient.mk y = e.discriminantGroupEquiv c) fun x ↦ by
+      rw [LinearEquiv.coe_toEquiv, ← e.discriminantGroupEquiv_mk,
+        e.discriminantGroupEquiv.injective.eq_iff]
+
+/-- On dual vectors the class equivalence acts by the dual-carrier equivalence. -/
+@[simp]
+theorem coe_cosetRepEquiv_apply (e : Isometry L M) (c : L.DiscriminantGroup) (x : CosetRep c) :
+    (e.cosetRepEquiv c x).val = e.dualCarrierEquiv x.val := by
+  simp only [cosetRepEquiv, Equiv.coe_subtypeEquiv_eq_map, Subtype.map,
+    LinearEquiv.coe_toEquiv]
+
+/-- On dual vectors the inverse class equivalence acts by the inverse dual equivalence. -/
+@[simp]
+theorem coe_cosetRepEquiv_symm_apply (e : Isometry L M) (c : L.DiscriminantGroup)
+    (y : CosetRep (e.discriminantGroupEquiv c)) :
+    ((e.cosetRepEquiv c).symm y).val = e.dualCarrierEquiv.symm y.val := by
+  apply e.dualCarrierEquiv.injective
+  rw [← e.coe_cosetRepEquiv_apply, Equiv.apply_symm_apply, LinearEquiv.apply_symm_apply]
 
 /-- The identity isometry induces the identity equivalence of discriminant groups. -/
 @[simp]

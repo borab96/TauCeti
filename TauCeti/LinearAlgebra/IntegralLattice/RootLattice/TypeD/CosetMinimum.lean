@@ -8,7 +8,7 @@ module
 public import TauCeti.LinearAlgebra.IntegralLattice.RootLattice.TypeD.Basic
 
 import TauCeti.Algebra.Order.Field.HalfInteger
-import TauCeti.LinearAlgebra.IntegralLattice.Discriminant.CosetNorm
+import TauCeti.LinearAlgebra.IntegralLattice.Discriminant.Coset.Norm
 import TauCeti.LinearAlgebra.Matrix.DotProduct
 
 /-!
