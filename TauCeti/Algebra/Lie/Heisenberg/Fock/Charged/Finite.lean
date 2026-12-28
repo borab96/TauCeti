@@ -85,8 +85,10 @@ theorem finite_chargeGradeLabel_of_finite_shells
     (hq : ∀ x, 0 ≤ q x) (n : ℕ) (hf : ∀ j : ℕ, j ≤ n → {x | q x = j}.Finite) :
     Finite (ChargeGradeLabel ι q n) := by
   apply finite_chargeGradeLabel_of_finite_sublevel
-  refine ((Set.finite_Icc (0 : ℤ) n).preimage' (f := q) ?_).subset fun x hx => ⟨hq x, hx⟩
-  rintro j ⟨hj, hjn⟩
+  refine ((Set.finite_Icc (0 : ℤ) n).preimage' (f := q) ?_).subset fun x hx =>
+    Set.mem_preimage.mpr (Set.mem_Icc.mpr ⟨hq x, Set.mem_ofPred_eq.mp hx⟩)
+  intro j hj
+  obtain ⟨hj, hjn⟩ := Set.mem_Icc.mp hj
   obtain ⟨k, rfl⟩ := Int.eq_ofNat_of_zero_le hj
   simpa only [Set.preimage_singleton] using hf k (Int.ofNat_le.mp hjn)
 

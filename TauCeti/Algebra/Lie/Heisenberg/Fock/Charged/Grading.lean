@@ -74,21 +74,30 @@ def chargeGradeLabelEquivSublevel (ι : Type*) (q : Λ → ℤ) (n : ℤ) :
   · have := x.property
     omega
 
+private theorem chargeGradeLabelEquivSublevel_apply_val (ι : Type*) (q : Λ → ℤ) (n : ℤ)
+    (p : ChargeGradeLabel ι q n) :
+    ((chargeGradeLabelEquivSublevel ι q n p).1.val,
+      (chargeGradeLabelEquivSublevel ι q n p).2.val) = p.val := by
+  simp only [chargeGradeLabelEquivSublevel, Equiv.trans_apply]
+  rw [Equiv.sigmaCongrRight_apply, Equiv.subtypeEquivRight_apply, Equiv.sigmaSubtypeEquivOfSubset,
+    Equiv.symm_trans_apply, Equiv.symm_symm, Equiv.subtypeUnivEquiv_symm_apply,
+    Equiv.subtypeSigmaEquiv, Equiv.coe_fn_mk]
+  simp only [Finsupp.shiftedWeightEqEquivSigma_apply_fst,
+    Finsupp.coe_shiftedWeightEqEquivSigma_apply_snd, Prod.mk.eta]
+
 /-- Splitting over the sublevel preserves the charge. -/
 @[simp]
 theorem chargeGradeLabelEquivSublevel_apply_fst_coe (ι : Type*) (q : Λ → ℤ) (n : ℤ)
     (p : ChargeGradeLabel ι q n) :
-    (chargeGradeLabelEquivSublevel ι q n p).1.val = p.val.1 := by
-  unfold chargeGradeLabelEquivSublevel
-  exact Finsupp.shiftedWeightEqEquivSigma_apply_fst q (fun _ (a : Σ _ : ℕ, ι) => a.1 + 1) n p
+    (chargeGradeLabelEquivSublevel ι q n p).1.val = p.val.1 :=
+  congrArg Prod.fst (chargeGradeLabelEquivSublevel_apply_val ι q n p)
 
 /-- Splitting over the sublevel preserves the occupation. -/
 @[simp]
 theorem chargeGradeLabelEquivSublevel_apply_snd_coe (ι : Type*) (q : Λ → ℤ) (n : ℤ)
     (p : ChargeGradeLabel ι q n) :
-    (chargeGradeLabelEquivSublevel ι q n p).2.val = p.val.2 := by
-  unfold chargeGradeLabelEquivSublevel
-  exact Finsupp.coe_shiftedWeightEqEquivSigma_apply_snd q (fun _ (a : Σ _ : ℕ, ι) => a.1 + 1) n p
+    (chargeGradeLabelEquivSublevel ι q n p).2.val = p.val.2 :=
+  congrArg Prod.snd (chargeGradeLabelEquivSublevel_apply_val ι q n p)
 
 /-- Reassemble the charge and its complementary occupation. -/
 @[simp]
@@ -130,24 +139,39 @@ def chargeGradeLabelEquiv (ι : Type*) (hq : ∀ x, 0 ≤ q x) (n : ℕ) :
 theorem chargeGradeLabelEquiv_apply_fst_val (ι : Type*) (hq : ∀ x, 0 ≤ q x) (n : ℕ)
     (p : ChargeGradeLabel ι q n) :
     (chargeGradeLabelEquiv ι hq n p).1.val = (q p.val.1).toNat := by
-  unfold chargeGradeLabelEquiv
-  exact congrArg (fun x => (q x).toNat) (chargeGradeLabelEquivSublevel_apply_fst_coe ι q n p)
+  simp only [chargeGradeLabelEquiv, Equiv.trans_apply, Equiv.sigmaCongrRight_apply,
+    Equiv.sigmaFiberEquiv_symm_apply_fst, Equiv.subtypeProdEquivSigmaSubtype,
+    Equiv.coe_fn_symm_mk, chargeGradeLabelEquivSublevel_apply_fst_coe]
+
+private theorem chargeGradeLabelEquiv_apply_val (ι : Type*) (hq : ∀ x, 0 ≤ q x) (n : ℕ)
+    (p : ChargeGradeLabel ι q n) :
+    ((chargeGradeLabelEquiv ι hq n p).2.1.val,
+      (chargeGradeLabelEquiv ι hq n p).2.2.val) = p.val := by
+  simp only [chargeGradeLabelEquiv, Equiv.trans_apply]
+  rw [Equiv.sigmaCongrRight_apply]
+  simp only [Equiv.trans_apply]
+  rw [Equiv.prodCongr_apply, Prod.map_fst, Prod.map_snd, Equiv.refl_apply,
+    Equiv.subtypeSubtypeEquivSubtype_apply_coe]
+  dsimp only [Equiv.subtypeProdEquivProd, Equiv.coe_fn_mk]
+  rw [Equiv.subtypeEquivRight_apply]
+  dsimp only
+  rw [Equiv.subtypeSubtypeEquivSubtypeExists_apply_coe, Equiv.sigmaFiberEquiv_symm_apply_snd_coe,
+    Equiv.subtypeProdEquivSigmaSubtype, Equiv.coe_fn_symm_mk,
+    chargeGradeLabelEquivSublevel_apply_val]
 
 /-- Splitting into shells preserves the charge. -/
 @[simp]
 theorem chargeGradeLabelEquiv_apply_snd_fst_coe (ι : Type*) (hq : ∀ x, 0 ≤ q x) (n : ℕ)
     (p : ChargeGradeLabel ι q n) :
-    (chargeGradeLabelEquiv ι hq n p).2.1.val = p.val.1 := by
-  unfold chargeGradeLabelEquiv
-  exact chargeGradeLabelEquivSublevel_apply_fst_coe ι q n p
+    (chargeGradeLabelEquiv ι hq n p).2.1.val = p.val.1 :=
+  congrArg Prod.fst (chargeGradeLabelEquiv_apply_val ι hq n p)
 
 /-- Splitting into shells preserves the occupation. -/
 @[simp]
 theorem chargeGradeLabelEquiv_apply_snd_snd_coe (ι : Type*) (hq : ∀ x, 0 ≤ q x) (n : ℕ)
     (p : ChargeGradeLabel ι q n) :
-    (chargeGradeLabelEquiv ι hq n p).2.2.val = p.val.2 := by
-  unfold chargeGradeLabelEquiv
-  exact chargeGradeLabelEquivSublevel_apply_snd_coe ι q n p
+    (chargeGradeLabelEquiv ι hq n p).2.2.val = p.val.2 :=
+  congrArg Prod.snd (chargeGradeLabelEquiv_apply_val ι hq n p)
 
 /-- Reassemble a shell charge and the occupation of complementary weight. -/
 @[simp]
