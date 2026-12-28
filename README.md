@@ -11,7 +11,7 @@ the problems that motivate them.
   Passing to real coordinates preserves
   [orthogonal sums](TauCeti/Algebra/Module/ZLattice/RealModel/OrthSum.lean) and the
   [action of isometries on discriminant groups](TauCeti/Algebra/Module/ZLattice/Determinant.lean).
-- **[Coset minima](TauCeti/LinearAlgebra/IntegralLattice/Discriminant/CosetNorm.lean).**
+- **[Coset minima](TauCeti/LinearAlgebra/IntegralLattice/Discriminant/Coset/Norm.lean).**
   Every discriminant class of a positive semidefinite integral lattice has a shortest
   representative. If the lattice is also even, each energy $E(x) = \langle x,x\rangle/2$
   differs from its class minimum by a nonnegative integer.
