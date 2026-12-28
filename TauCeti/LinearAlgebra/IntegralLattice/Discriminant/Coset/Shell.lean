@@ -52,16 +52,30 @@ private theorem finite_setOf_cosetRep (z : L.dualCarrier) (P Q : ℚ → Prop)
       P (L.norm x.val) → Q (L.norm ((x.val : V) - z))) :
     {x : CosetRep (Submodule.Quotient.mk z : L.DiscriminantGroup) | P (L.norm x.val)}.Finite := by
   let q := L.carrierInDual.mkQ.toAddMonoidHom
-  let e : CosetRep (Submodule.Quotient.mk z : L.DiscriminantGroup) ≃ CosetRep 0 :=
-    q.fiberEquiv z 0
+  have hq (x : L.dualCarrier) : q x = Submodule.Quotient.mk x := by
+    simp only [q, LinearMap.toAddMonoidHom_coe, Submodule.mkQ_apply]
+  let toFiber : CosetRep (Submodule.Quotient.mk z : L.DiscriminantGroup) ≃ q ⁻¹' {q z} :=
+    Equiv.subtypeEquivRight fun x ↦ by
+      rw [Set.mem_preimage, Set.mem_singleton_iff, hq x, hq z]
+  let fromFiber : (q ⁻¹' {q 0}) ≃ CosetRep (0 : L.DiscriminantGroup) :=
+    Equiv.subtypeEquivRight fun x ↦ by
+      rw [Set.mem_preimage, Set.mem_singleton_iff, map_zero, hq x]
+  let e := (toFiber.trans (q.fiberEquiv z 0)).trans fromFiber
   refine Set.Finite.of_injOn (f := e.trans L.cosetRepZeroEquiv) ?_
     (e.trans L.cosetRepZeroEquiv).injective.injOn hQ
   intro x hx
-  have he : (e x).val = x.val - z :=
-    (q.fiberEquiv_apply z 0 x).trans (by rw [zero_add, neg_add_eq_sub])
+  have he : (e x).val = x.val - z := by
+    simp only [e, toFiber, fromFiber, Equiv.trans_apply, Equiv.subtypeEquivRight_apply,
+      AddMonoidHom.fiberEquiv_apply, zero_add, neg_add_eq_sub]
   rw [Set.mem_ofPred_eq, Equiv.trans_apply, L.coe_cosetRepZeroEquiv_apply, he,
     Submodule.coe_sub]
   exact hsub x (Set.mem_ofPred_eq.mp hx)
+
+-- The same parallelogram identity controls the translates for both signs of the form.
+private theorem norm_sub_eq_two_mul_sub_norm_add (L : IntegralLattice V) (x z : V) :
+    L.norm (x - z) = 2 * (L.norm x + L.norm z) - L.norm (x + z) := by
+  rw [L.norm_sub, L.norm_add]
+  ring
 
 /-- In a positive definite lattice only finitely many representatives of a fixed class have
 norm at most `C`. -/
@@ -74,9 +88,8 @@ theorem IsPosDef.finite_setOf_norm_le_cosetRep (hL : L.IsPosDef) (c : L.Discrimi
   have h : 0 ≤ L.norm ((x.val : V) + z) := by
     rw [L.norm_apply]
     exact L.isPosSemidef_iff.mp hL.isPosSemidef _
-  rw [L.norm_add] at h
-  rw [L.norm_sub]
-  linarith
+  rw [L.norm_sub_eq_two_mul_sub_norm_add]
+  linarith only [h, hx]
 
 /-- In a negative definite lattice only finitely many representatives of a fixed class have
 norm at least `C`. -/
@@ -88,9 +101,8 @@ theorem IsNegDef.finite_setOf_le_norm_cosetRep (hL : L.IsNegDef) (c : L.Discrimi
   have h : L.norm ((x.val : V) + z) ≤ 0 := by
     rw [L.norm_apply]
     exact L.isNegSemidef_iff.mp (L.isNegDef_iff_isNegSemidef_and_nondegenerate.mp hL).1 _
-  rw [L.norm_add] at h
-  rw [L.norm_sub]
-  linarith
+  rw [L.norm_sub_eq_two_mul_sub_norm_add]
+  linarith only [h, hx]
 
 /-- Every norm shell in a discriminant class of a definite lattice is finite. -/
 theorem finite_cosetShell (hL : L.IsPosDef ∨ L.IsNegDef) (c : L.DiscriminantGroup) (r : ℚ) :
@@ -119,8 +131,8 @@ theorem coe_cosetShellZeroEquiv_apply (L : IntegralLattice V) (r : ℚ)
 theorem coe_cosetShellZeroEquiv_symm_apply (L : IntegralLattice V) (r : ℚ)
     (x : L.vectorsOfNorm r) :
     ((L.cosetShellZeroEquiv r).symm x).val = L.cosetRepZeroEquiv.symm x.val := by
-  apply L.cosetRepZeroEquiv.injective
-  rw [← coe_cosetShellZeroEquiv_apply, Equiv.apply_symm_apply, Equiv.apply_symm_apply]
+  simp only [cosetShellZeroEquiv, Equiv.subtypeEquiv_symm, Equiv.coe_subtypeEquiv_eq_map,
+    Subtype.map]
 
 /-- Counting representatives of norm `r` in the zero class recovers the representation number.
 Both sides use `Set.ncard`, which is zero on infinite shells. -/
@@ -155,8 +167,7 @@ theorem coe_cosetShellEquiv_apply (e : Isometry L M) (c : L.DiscriminantGroup) (
 theorem coe_cosetShellEquiv_symm_apply (e : Isometry L M) (c : L.DiscriminantGroup) (r : ℚ)
     (y : cosetShell (e.discriminantGroupEquiv c) r) :
     ((e.cosetShellEquiv c r).symm y).val = (e.cosetRepEquiv c).symm y.val := by
-  apply (e.cosetRepEquiv c).injective
-  rw [← coe_cosetShellEquiv_apply, Equiv.apply_symm_apply, Equiv.apply_symm_apply]
+  simp only [cosetShellEquiv, Equiv.subtypeEquiv_symm, Equiv.coe_subtypeEquiv_eq_map, Subtype.map]
 
 /-- Corresponding classes of isometric lattices have the same shell counts.
 Both sides use `Set.ncard`, which is zero on infinite shells. -/

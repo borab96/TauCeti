@@ -234,8 +234,8 @@ theorem coe_cosetRepEquiv_apply (e : Isometry L M) (c : L.DiscriminantGroup) (x 
 theorem coe_cosetRepEquiv_symm_apply (e : Isometry L M) (c : L.DiscriminantGroup)
     (y : CosetRep (e.discriminantGroupEquiv c)) :
     ((e.cosetRepEquiv c).symm y).val = e.dualCarrierEquiv.symm y.val := by
-  apply e.dualCarrierEquiv.injective
-  rw [← e.coe_cosetRepEquiv_apply, Equiv.apply_symm_apply, LinearEquiv.apply_symm_apply]
+  simp only [cosetRepEquiv, Equiv.subtypeEquiv_symm, Equiv.coe_subtypeEquiv_eq_map,
+    Subtype.map, LinearEquiv.coe_symm_toEquiv]
 
 /-- The identity isometry induces the identity equivalence of discriminant groups. -/
 @[simp]

@@ -48,11 +48,9 @@ theorem isLeast_minEnergy (hP : L.IsPosSemidef) (c : L.DiscriminantGroup) :
       {q : ℚ | ∃ x : L.dualCarrier, Submodule.Quotient.mk x = c ∧ L.form x x = q} := by
     ext q
     simp [Set.mem_range, CosetRep, Subtype.exists, L.norm_apply]
-  have hm : Monotone (fun r : ℚ ↦ r / 2) :=
-    fun _ _ h ↦ div_le_div_of_nonneg_right h (by norm_num)
   rw [hP.minEnergy_eq_of_isLeast_form_self hr,
     Set.range_comp' (fun r : ℚ ↦ r / 2) (fun x : CosetRep c ↦ L.norm x.val), hs]
-  exact hm.map_isLeast hr
+  exact (monotone_div_right_of_nonneg zero_le_two).map_isLeast hr
 
 /-- The minimum energy of each class is nonnegative. -/
 @[simp]
