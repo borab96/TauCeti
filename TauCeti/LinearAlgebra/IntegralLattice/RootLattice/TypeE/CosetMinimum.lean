@@ -5,7 +5,7 @@ Authors: The Tau Ceti contributors
 -/
 module
 
-public import TauCeti.LinearAlgebra.IntegralLattice.Discriminant.CosetNorm
+public import TauCeti.LinearAlgebra.IntegralLattice.Discriminant.Coset.Norm
 public import TauCeti.LinearAlgebra.IntegralLattice.RootLattice.TypeE.Basic
 
 /-!
