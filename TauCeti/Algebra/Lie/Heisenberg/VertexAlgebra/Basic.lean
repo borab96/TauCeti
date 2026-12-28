@@ -106,10 +106,10 @@ variable {R H : Type*} [CommRing R] [AddCommGroup H] [Module R H] (B : LinearMap
 state. -/
 private theorem bddBelow_support_modeOperator (h : H) (p : HeisenbergFockSpace R H) :
     BddBelow (Function.support fun k : ℤ ↦ modeOperator B (-k - 1) h p) := by
-  obtain ⟨N, hN⟩ := exists_forall_modeOperator_eq_zero B p
+  obtain ⟨N, hN⟩ := exists_forall_modeOperator_eq_zero p
   refine ⟨-(N : ℤ) - 1, fun k hk ↦ ?_⟩
   by_contra! hlt
-  exact hk (hN _ (by omega) h)
+  exact hk (hN _ (by omega) B h)
 
 /-- The **free boson field** `h(z) = ∑ₙ h(n) z^{-n-1}` of `h : H` on the Fock space. Its
 normalized coefficients are the mode operators, `h(z)₍ₙ₎ = h(n)`

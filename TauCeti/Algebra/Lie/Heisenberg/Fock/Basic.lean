@@ -75,7 +75,7 @@ to be additively torsion-free (`HasUniqueDiv R`). For `B = 0` every positive mod
 * `TauCeti.HeisenbergFockSpace.eq_top_of_one_mem`: the negative modes generate the Fock space from
   the vacuum.
 * `TauCeti.HeisenbergFockSpace.exists_forall_modeOperator_eq_zero`: every state is killed by all
-  high modes.
+  sufficiently high modes, uniformly in the bilinear form and the oscillator vector.
 * `TauCeti.HeisenbergFockSpace.translation_commutator`: the translation covariance
   `[T, h(n)] = -n h(n-1)`.
 
@@ -376,18 +376,22 @@ theorem eq_of_apply_one_eq_of_creation_commutator_eq (B : LinearMap.BilinForm R 
   have hz := LinearMap.ker_eq_top.mp (eq_top_of_one_mem B D.ker hker hstable)
   exact sub_eq_zero.mp hz
 
-/-- **Smoothness of the Fock space**: every state is killed by all sufficiently high modes. -/
+/-- Each Fock state is killed by all modes above a cutoff that is independent of the
+bilinear form and the oscillator vector. -/
 theorem exists_forall_modeOperator_eq_zero (p : HeisenbergFockSpace R H) :
-    ∃ N : ℕ, ∀ n : ℤ, N < n → ∀ h : H, modeOperator B n h p = 0 := by
-  suffices ∃ N : ℕ, ∀ j : ℕ, N ≤ j → ∀ h : H, annihilation B j h p = 0 by
+    ∃ N : ℕ, ∀ n : ℤ, N < n → ∀ (B : LinearMap.BilinForm R H) (h : H),
+      modeOperator B n h p = 0 := by
+  suffices ∃ N : ℕ, ∀ j : ℕ, N ≤ j → ∀ (B : LinearMap.BilinForm R H) (h : H),
+      annihilation B j h p = 0 by
     obtain ⟨N, hN⟩ := this
-    refine ⟨N, fun n hn h ↦ ?_⟩
+    refine ⟨N, fun n hn B h ↦ ?_⟩
     obtain ⟨j, rfl⟩ : ∃ j : ℕ, n = j + 1 := ⟨(n - 1).toNat, by omega⟩
-    exact hN j (by omega) h
+    rw [modeOperator_natCast_add_one_apply]
+    exact hN j (by omega) B h
   induction p using SymmetricAlgebra.induction with
-  | algebraMap r => exact ⟨0, fun j _ h ↦ by simp⟩
+  | algebraMap r => exact ⟨0, fun j _ B h ↦ by simp⟩
   | ι v =>
-    refine ⟨v.support.sup (· + 1), fun j hj h ↦ ?_⟩
+    refine ⟨v.support.sup (· + 1), fun j hj B h ↦ ?_⟩
     have hv : v j = 0 := Finsupp.notMem_support_iff.mp fun hjv ↦ by
       have := Finset.le_sup (f := (· + 1)) hjv
       omega
@@ -395,13 +399,14 @@ theorem exists_forall_modeOperator_eq_zero (p : HeisenbergFockSpace R H) :
   | mul a b ha hb =>
     obtain ⟨M, hM⟩ := ha
     obtain ⟨N, hN⟩ := hb
-    exact ⟨max M N, fun j hj h ↦ by
-      simp [Derivation.leibniz, hM j (le_of_max_le_left hj) h, hN j (le_of_max_le_right hj) h]⟩
+    exact ⟨max M N, fun j hj B h ↦ by
+      simp [Derivation.leibniz, hM j (le_of_max_le_left hj) B h,
+        hN j (le_of_max_le_right hj) B h]⟩
   | add a b ha hb =>
     obtain ⟨M, hM⟩ := ha
     obtain ⟨N, hN⟩ := hb
-    exact ⟨max M N, fun j hj h ↦ by
-      simp [hM j (le_of_max_le_left hj) h, hN j (le_of_max_le_right hj) h]⟩
+    exact ⟨max M N, fun j hj B h ↦ by
+      simp [hM j (le_of_max_le_left hj) B h, hN j (le_of_max_le_right hj) B h]⟩
 
 /-- The endomorphism `single j h ↦ (j+1) • single (j+1) h` of `ℕ →₀ H`, the action of `-d/dt` on
 the negative powers `t^{-(j+1)}`. -/
