@@ -60,6 +60,128 @@ abbrev chargeBasisWeight (q : Λ → ℤ) (p : Λ × ((Σ _ : ℕ, ι) →₀ �
 abbrev ChargeGradeLabel (ι : Type*) (q : Λ → ℤ) (n : ℤ) :=
   {p : Λ × ((Σ _ : ℕ, ι) →₀ ℕ) // chargeBasisWeight q p = n}
 
+/-- For any integer energies and total weight, split a label into a charge of energy
+at most `n` and an occupation of the nonnegative difference. -/
+def chargeGradeLabelEquivSublevel (ι : Type*) (q : Λ → ℤ) (n : ℤ) :
+    ChargeGradeLabel ι q n ≃
+      Σ x : {x // q x ≤ n}, {d : (Σ _ : ℕ, ι) →₀ ℕ //
+        Finsupp.weight (fun p => p.1 + 1) d = (n - q x.val).toNat} := by
+  refine (Finsupp.shiftedWeightEqEquivSigma q (fun _ (p : Σ _ : ℕ, ι) => p.1 + 1) n).trans ?_
+  refine (Equiv.sigmaSubtypeEquivOfSubset _ (fun x => q x ≤ n) ?_).symm.trans
+    (Equiv.sigmaCongrRight fun x => Equiv.subtypeEquivRight fun d => ?_)
+  · rintro x ⟨d, hd⟩
+    omega
+  · have := x.property
+    omega
+
+private theorem chargeGradeLabelEquivSublevel_apply_val (ι : Type*) (q : Λ → ℤ) (n : ℤ)
+    (p : ChargeGradeLabel ι q n) :
+    ((chargeGradeLabelEquivSublevel ι q n p).1.val,
+      (chargeGradeLabelEquivSublevel ι q n p).2.val) = p.val := by
+  simp only [chargeGradeLabelEquivSublevel, Equiv.trans_apply]
+  rw [Equiv.sigmaCongrRight_apply, Equiv.subtypeEquivRight_apply, Equiv.sigmaSubtypeEquivOfSubset,
+    Equiv.symm_trans_apply, Equiv.symm_symm, Equiv.subtypeUnivEquiv_symm_apply,
+    Equiv.subtypeSigmaEquiv, Equiv.coe_fn_mk]
+  simp only [Finsupp.shiftedWeightEqEquivSigma_apply_fst,
+    Finsupp.coe_shiftedWeightEqEquivSigma_apply_snd, Prod.mk.eta]
+
+/-- Splitting over the sublevel preserves the charge. -/
+@[simp]
+theorem chargeGradeLabelEquivSublevel_apply_fst_coe (ι : Type*) (q : Λ → ℤ) (n : ℤ)
+    (p : ChargeGradeLabel ι q n) :
+    (chargeGradeLabelEquivSublevel ι q n p).1.val = p.val.1 :=
+  congrArg Prod.fst (chargeGradeLabelEquivSublevel_apply_val ι q n p)
+
+/-- Splitting over the sublevel preserves the occupation. -/
+@[simp]
+theorem chargeGradeLabelEquivSublevel_apply_snd_coe (ι : Type*) (q : Λ → ℤ) (n : ℤ)
+    (p : ChargeGradeLabel ι q n) :
+    (chargeGradeLabelEquivSublevel ι q n p).2.val = p.val.2 :=
+  congrArg Prod.snd (chargeGradeLabelEquivSublevel_apply_val ι q n p)
+
+/-- Reassemble the charge and its complementary occupation. -/
+@[simp]
+theorem chargeGradeLabelEquivSublevel_symm_apply_coe (ι : Type*) (q : Λ → ℤ) (n : ℤ)
+    (p : Σ x : {x // q x ≤ n}, {d : (Σ _ : ℕ, ι) →₀ ℕ //
+      Finsupp.weight (fun a => a.1 + 1) d = (n - q x.val).toNat}) :
+    ((chargeGradeLabelEquivSublevel ι q n).symm p).val = (p.1.val, p.2.val) := by
+  obtain ⟨p, rfl⟩ := (chargeGradeLabelEquivSublevel ι q n).surjective p
+  simp
+
+variable {q : Λ → ℤ}
+
+/-- For nonnegative energies, split a label by its charge energy `j`, retaining its charge
+and the occupation of weight `n - j`. Neither the frame nor the shells need be finite. -/
+def chargeGradeLabelEquiv (ι : Type*) (hq : ∀ x, 0 ≤ q x) (n : ℕ) :
+    ChargeGradeLabel ι q n ≃
+      Σ j : Fin (n + 1), {x // q x = j.val} ×
+        {d : (Σ _ : ℕ, ι) →₀ ℕ // Finsupp.weight (fun p => p.1 + 1) d = n - j.val} := by
+  let c (x : {x // q x ≤ n}) : Fin (n + 1) :=
+    ⟨(q x.val).toNat, Nat.lt_succ_of_le (Int.toNat_le.mpr x.property)⟩
+  refine (chargeGradeLabelEquivSublevel ι q n).trans ?_
+  refine (Equiv.subtypeProdEquivSigmaSubtype _).symm.trans ?_
+  refine (Equiv.sigmaFiberEquiv (fun p => c p.val.1)).symm.trans
+    (Equiv.sigmaCongrRight fun j => ?_)
+  refine (Equiv.subtypeSubtypeEquivSubtypeExists _ _).trans ?_
+  refine (Equiv.subtypeEquivRight ?_).trans ((Equiv.subtypeProdEquivProd
+    (p := fun x : {x // q x ≤ n} => q x.val = j.val)
+    (q := fun d : (Σ _ : ℕ, ι) →₀ ℕ => Finsupp.weight (fun a => a.1 + 1) d = n - j.val)).trans ?_)
+  · rintro ⟨⟨x, hx⟩, d⟩
+    have := hq x
+    simp only [exists_prop, Fin.ext_iff, c]
+    omega
+  · refine Equiv.prodCongr ?_ (Equiv.refl _)
+    exact Equiv.subtypeSubtypeEquivSubtype (p := fun x => q x ≤ n)
+      (q := fun x => q x = j.val) fun {x} hx => by omega
+
+/-- The shell index of a label is its charge energy. -/
+@[simp]
+theorem chargeGradeLabelEquiv_apply_fst_val (ι : Type*) (hq : ∀ x, 0 ≤ q x) (n : ℕ)
+    (p : ChargeGradeLabel ι q n) :
+    (chargeGradeLabelEquiv ι hq n p).1.val = (q p.val.1).toNat := by
+  simp only [chargeGradeLabelEquiv, Equiv.trans_apply, Equiv.sigmaCongrRight_apply,
+    Equiv.sigmaFiberEquiv_symm_apply_fst, Equiv.subtypeProdEquivSigmaSubtype,
+    Equiv.coe_fn_symm_mk, chargeGradeLabelEquivSublevel_apply_fst_coe]
+
+private theorem chargeGradeLabelEquiv_apply_val (ι : Type*) (hq : ∀ x, 0 ≤ q x) (n : ℕ)
+    (p : ChargeGradeLabel ι q n) :
+    ((chargeGradeLabelEquiv ι hq n p).2.1.val,
+      (chargeGradeLabelEquiv ι hq n p).2.2.val) = p.val := by
+  simp only [chargeGradeLabelEquiv, Equiv.trans_apply]
+  rw [Equiv.sigmaCongrRight_apply]
+  simp only [Equiv.trans_apply]
+  rw [Equiv.prodCongr_apply, Prod.map_fst, Prod.map_snd, Equiv.refl_apply,
+    Equiv.subtypeSubtypeEquivSubtype_apply_coe]
+  dsimp only [Equiv.subtypeProdEquivProd, Equiv.coe_fn_mk]
+  rw [Equiv.subtypeEquivRight_apply]
+  dsimp only
+  rw [Equiv.subtypeSubtypeEquivSubtypeExists_apply_coe, Equiv.sigmaFiberEquiv_symm_apply_snd_coe,
+    Equiv.subtypeProdEquivSigmaSubtype, Equiv.coe_fn_symm_mk,
+    chargeGradeLabelEquivSublevel_apply_val]
+
+/-- Splitting into shells preserves the charge. -/
+@[simp]
+theorem chargeGradeLabelEquiv_apply_snd_fst_coe (ι : Type*) (hq : ∀ x, 0 ≤ q x) (n : ℕ)
+    (p : ChargeGradeLabel ι q n) :
+    (chargeGradeLabelEquiv ι hq n p).2.1.val = p.val.1 :=
+  congrArg Prod.fst (chargeGradeLabelEquiv_apply_val ι hq n p)
+
+/-- Splitting into shells preserves the occupation. -/
+@[simp]
+theorem chargeGradeLabelEquiv_apply_snd_snd_coe (ι : Type*) (hq : ∀ x, 0 ≤ q x) (n : ℕ)
+    (p : ChargeGradeLabel ι q n) :
+    (chargeGradeLabelEquiv ι hq n p).2.2.val = p.val.2 :=
+  congrArg Prod.snd (chargeGradeLabelEquiv_apply_val ι hq n p)
+
+/-- Reassemble a shell charge and the occupation of complementary weight. -/
+@[simp]
+theorem chargeGradeLabelEquiv_symm_apply_coe (ι : Type*) (hq : ∀ x, 0 ≤ q x) (n : ℕ)
+    (p : Σ j : Fin (n + 1), {x // q x = j.val} ×
+      {d : (Σ _ : ℕ, ι) →₀ ℕ // Finsupp.weight (fun a => a.1 + 1) d = n - j.val}) :
+    ((chargeGradeLabelEquiv ι hq n).symm p).val = (p.2.1.val, p.2.2.val) := by
+  obtain ⟨p, rfl⟩ := (chargeGradeLabelEquiv ι hq n).surjective p
+  simp
+
 end TauCeti.HeisenbergFockSpace
 
 namespace Module.Basis
