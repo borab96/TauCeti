@@ -7,7 +7,7 @@ module
 
 public import TauCeti.Algebra.Lie.Heisenberg.Fock.Charged.Basis
 public import TauCeti.Algebra.Lie.Heisenberg.Fock.Grading
-import TauCeti.LinearAlgebra.DirectSum.Basis
+public import TauCeti.LinearAlgebra.DirectSum.Basis
 import TauCeti.LinearAlgebra.SymmetricAlgebra.BasisComparison
 
 /-!
@@ -22,9 +22,14 @@ that component to vanish. The charge set needs no group structure or finiteness.
 internal direct sum, so `DirectSum.decompose` gives the finite weight expansion of a
 state even when the charge energies are unbounded below.
 
-Restricting the tensor product basis to a weight fiber gives `Module.Basis.chargeWeightBasis`.
-Its indices record a charge and a finitely supported occupation. The labels of
-one weight may be infinite even for finitely many oscillator directions.
+* `Module.Basis.mem_chargeWeightPiece` tests membership one charge component at a time.
+* `Module.Basis.chargeWeightPiece_eq_span` identifies each piece with the span of the
+  charged monomials of that weight. The basis `Module.Basis.chargeWeightBasis` is indexed
+  by charge and occupation. A weight can have infinitely many labels even with finitely
+  many oscillator directions.
+* The weight-`n` projection of a state `p` keeps exactly the coordinates of weight `n`.
+  For a label `i`, the coordinate formula is
+  `(b.chargeBasis Λ).repr_decompose_apply (b.chargeBasis_mem_chargeWeightPiece q) p n i`.
 
 For the lattice case see Fedor K. Popov's [Lean_VOA](https://github.com/Fedor-Popov/Lean_VOA),
 revision faedf8eb9e3fe275d3ac09e645aac694e496e965, `VOA/Examples/LatticeGenGrading.lean`
@@ -35,8 +40,8 @@ membership. We use `Finsupp.submodule_eq_iSup` to pass between these description
 The oscillator span formula comes from `Module.Basis.eq_span_image_fiber_of_mem`.
 We prove internality by grouping the full tensor basis with
 `Module.Basis.isInternal_span_image_fiber` and obtain each piece's basis with
-`Module.Basis.spanImageFiber`. In these coordinates, the projection to a fixed weight
-retains exactly the matching entries (`Module.Basis.chargeBasis_repr_decompose_apply`).
+`Module.Basis.spanImageFiber`. The coordinate formula above applies
+`Module.Basis.repr_decompose_apply` to the resulting homogeneous basis.
 -/
 
 public section
@@ -159,13 +164,6 @@ theorem isInternal_chargeWeightPiece (b : Module.Basis ι R H) (q : Λ → ℤ) 
 /-- Every charged state has a unique finite expansion into total weight pieces. -/
 instance (b : Module.Basis ι R H) (q : Λ → ℤ) : DirectSum.Decomposition (b.chargeWeightPiece q) :=
   (b.isInternal_chargeWeightPiece q).chooseDecomposition
-
-/-- Decomposing a state by total weight keeps precisely the matching basis coordinates. -/
-theorem chargeBasis_repr_decompose_apply (b : Module.Basis ι R H) (q : Λ → ℤ)
-    (p : ChargeCarrier R H Λ) (n : ℤ) (i : Λ × ((Σ _ : ℕ, ι) →₀ ℕ)) :
-    (b.chargeBasis Λ).repr (DirectSum.decompose (b.chargeWeightPiece q) p n).val i =
-      if chargeBasisWeight q i = n then (b.chargeBasis Λ).repr p i else 0 :=
-  (b.chargeBasis Λ).repr_decompose_apply (b.chargeBasis_mem_chargeWeightPiece q) p n i
 
 /-- The tensor basis restricted to a single total weight. -/
 def chargeWeightBasis (b : Module.Basis ι R H) (q : Λ → ℤ) (n : ℤ) :
