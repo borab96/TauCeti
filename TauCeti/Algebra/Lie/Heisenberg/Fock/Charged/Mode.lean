@@ -22,6 +22,12 @@ of charge sectors. The associated level-one representation has identity central 
 Every charge vacuum is annihilated by positive modes and has the prescribed zero-mode
 weight. Frenkel, *Vertex algebras and algebraic curves*, arXiv:math/0007054v4, §3.3,
 printed page 875-13 gives the highest-weight condition for complex rank-one Fock modules.
+
+For each algebraic state, all sufficiently high modes vanish uniformly in the oscillator
+vector and the zero-mode weights. For the lattice analogue see Fedor K. Popov's
+[Lean_VOA](https://github.com/Fedor-Popov/Lean_VOA), revision
+b38cd3d8adb991088a070cd1621d0fb2a6f0eee3, `VOA/Examples/LatticeGenBosonFields.lean`
+(`alphaLatGen_isField`). Here tensor induction lifts the oscillator cutoff directly.
 -/
 
 public section
@@ -129,6 +135,24 @@ theorem chargedMode_vacuum (B : LinearMap.BilinForm R H) (q : L →+ (H →ₗ[R
     simp only [ite_true]
   · rw [chargedMode_of_ne_zero B q hzero, LinearMap.rTensor_tmul,
       modeOperator_one_of_nonneg B hn, TensorProduct.zero_tmul, ite_eq_right hzero]
+
+/-- Each charged state is killed by all sufficiently high modes, with one cutoff for all
+zero-mode weights and oscillator vectors. No choice of basis or grading is required. -/
+theorem exists_forall_chargedMode_eq_zero (B : LinearMap.BilinForm R H) (p : ChargeCarrier R H L) :
+    ∃ N : ℕ, ∀ m : ℤ, N < m → ∀ (q : L →+ (H →ₗ[R] R)) (h : H), chargedMode B q m h p = 0 := by
+  induction p using TensorProduct.inductionOn with
+  | tmul v c =>
+    obtain ⟨N, hN⟩ := exists_forall_modeOperator_eq_zero B v
+    refine ⟨N, fun m hm q h ↦ ?_⟩
+    have hm' : 0 < m := lt_of_le_of_lt (Nat.cast_nonneg N) hm
+    rw [chargedMode_of_ne_zero B q hm'.ne', LinearMap.rTensor_tmul, hN m hm h,
+      TensorProduct.zero_tmul]
+  | add _ _ hp hr =>
+    obtain ⟨M, hM⟩ := hp
+    obtain ⟨N, hN⟩ := hr
+    refine ⟨max M N, fun m hm q h ↦ ?_⟩
+    rw [Nat.cast_max, max_lt_iff] at hm
+    rw [map_add, hM m hm.1 q h, hN m hm.2 q h, add_zero]
 
 end TauCeti.HeisenbergFockSpace
 
