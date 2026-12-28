@@ -6,6 +6,7 @@ Authors: The Tau Ceti contributors
 module
 
 public import TauCeti.Algebra.Lie.Heisenberg.Fock.Charged.Zero
+import TauCeti.LinearAlgebra.TensorProduct.EventuallyZero
 
 /-!
 # Charged Heisenberg modes and their representation
@@ -23,11 +24,12 @@ Every charge vacuum is annihilated by positive modes and has the prescribed zero
 weight. Frenkel, *Vertex algebras and algebraic curves*, arXiv:math/0007054v4, §3.3,
 printed page 875-13 gives the highest-weight condition for complex rank-one Fock modules.
 
-For each algebraic state, all sufficiently high modes vanish uniformly in the oscillator
-vector and the zero-mode weights. For the lattice analogue see Fedor K. Popov's
+For each algebraic state `p`, `exists_forall_chargedMode_eq_zero` gives a single cutoff `N`
+such that `chargedMode B q m h p = 0` whenever `m > N`, for all bilinear forms `B`,
+zero-mode weights `q` and oscillator vectors `h`. For the lattice analogue see Fedor K. Popov's
 [Lean_VOA](https://github.com/Fedor-Popov/Lean_VOA), revision
 b38cd3d8adb991088a070cd1621d0fb2a6f0eee3, `VOA/Examples/LatticeGenBosonFields.lean`
-(`alphaLatGen_isField`). Here tensor induction lifts the oscillator cutoff directly.
+(`liftFGen_isField` and `alphaLatGen_isField`).
 -/
 
 public section
@@ -136,23 +138,25 @@ theorem chargedMode_vacuum (B : LinearMap.BilinForm R H) (q : L →+ (H →ₗ[R
   · rw [chargedMode_of_ne_zero B q hzero, LinearMap.rTensor_tmul,
       modeOperator_one_of_nonneg B hn, TensorProduct.zero_tmul, ite_eq_right hzero]
 
+open Filter in
 /-- Each charged state is killed by all sufficiently high modes, with one cutoff for all
-zero-mode weights and oscillator vectors. No choice of basis or grading is required. -/
-theorem exists_forall_chargedMode_eq_zero (B : LinearMap.BilinForm R H) (p : ChargeCarrier R H L) :
-    ∃ N : ℕ, ∀ m : ℤ, N < m → ∀ (q : L →+ (H →ₗ[R] R)) (h : H), chargedMode B q m h p = 0 := by
-  induction p using TensorProduct.inductionOn with
-  | tmul v c =>
-    obtain ⟨N, hN⟩ := exists_forall_modeOperator_eq_zero B v
-    refine ⟨N, fun m hm q h ↦ ?_⟩
-    have hm' : 0 < m := lt_of_le_of_lt (Nat.cast_nonneg N) hm
-    rw [chargedMode_of_ne_zero B q hm'.ne', LinearMap.rTensor_tmul, hN m hm h,
-      TensorProduct.zero_tmul]
-  | add _ _ hp hr =>
-    obtain ⟨M, hM⟩ := hp
-    obtain ⟨N, hN⟩ := hr
-    refine ⟨max M N, fun m hm q h ↦ ?_⟩
-    rw [Nat.cast_max, max_lt_iff] at hm
-    rw [map_add, hM m hm.1 q h, hN m hm.2 q h, add_zero]
+bilinear forms, zero-mode weights and oscillator vectors. No basis or grading is required. -/
+theorem exists_forall_chargedMode_eq_zero (p : ChargeCarrier R H L) :
+    ∃ N : ℕ, ∀ m : ℤ, N < m → ∀ (B : LinearMap.BilinForm R H)
+      (q : L →+ (H →ₗ[R] R)) (h : H), chargedMode B q m h p = 0 := by
+  let f (m : ℤ) (a : LinearMap.BilinForm R H × (L →+ (H →ₗ[R] R)) × H) :=
+    chargedMode a.1 a.2.1 m a.2.2
+  suffices ∀ᶠ m in atTop, ∀ a, f m a p = 0 by
+    obtain ⟨N, hN⟩ := eventually_atTop.mp this
+    exact ⟨N.toNat, fun m hm B q h ↦ hN m ((Int.self_le_toNat N).trans hm.le) (B, q, h)⟩
+  refine TensorProduct.eventually_forall_apply_eq_zero_of_tmul f ?_ p
+  intro v c
+  obtain ⟨N, hN⟩ := exists_forall_modeOperator_eq_zero v
+  refine (eventually_gt_atTop (N : ℤ)).mono fun m hm ⟨B, q, h⟩ ↦ ?_
+  have hm' : 0 < m := lt_of_le_of_lt (Nat.cast_nonneg N) hm
+  dsimp only [f]
+  rw [chargedMode_of_ne_zero B q hm'.ne', LinearMap.rTensor_tmul, hN m hm B h,
+    TensorProduct.zero_tmul]
 
 end TauCeti.HeisenbergFockSpace
 

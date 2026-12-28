@@ -9,6 +9,7 @@ public import TauCeti.Algebra.Vertex.Axioms
 public import TauCeti.Algebra.Vertex.NormalOrder
 public import Mathlib.LinearAlgebra.TensorProduct.Map
 import TauCeti.Algebra.Vertex.Reconstruction
+import TauCeti.LinearAlgebra.TensorProduct.EventuallyZero
 
 /-!
 # Tensor factors and the tensor product of formal vertex algebras
@@ -34,24 +35,23 @@ open scoped VertexOperator TensorProduct
 
 namespace VertexOperator
 
-variable {R V W : Type*} [CommRing R] [AddCommGroup V] [Module R V]
-  [AddCommGroup W] [Module R W]
-
-private theorem tensorModes_bddBelow (f : ℤ → Module.End R (V ⊗[R] W))
+open Filter in
+private theorem tensorModes_bddBelow {R V W : Type*} [CommSemiring R] [AddCommMonoid V]
+    [Module R V] [AddCommMonoid W] [Module R W] (f : ℤ → Module.End R (V ⊗[R] W))
     (hpure : ∀ v w, ∃ K : ℕ, ∀ n : ℤ, K ≤ n → f n (v ⊗ₜ[R] w) = 0)
     (x : V ⊗[R] W) : BddBelow (Function.support fun k : ℤ ↦ f (-k - 1) x) := by
-  have h : ∃ K : ℕ, ∀ n : ℤ, K ≤ n → f n x = 0 := by
-    induction x using TensorProduct.inductionOn with
-    | tmul v w => exact hpure v w
-    | add x y hx hy =>
-      obtain ⟨K, hK⟩ := hx
-      obtain ⟨L, hL⟩ := hy
-      exact ⟨max K L, fun n hn ↦ by
-        rw [map_add, hK n (by omega), hL n (by omega), add_zero]⟩
-  obtain ⟨K, hK⟩ := h
-  apply Function.bddBelow_support_of_eventually_mode_eq_zero (N := (K : ℤ))
+  have h : ∀ᶠ n in atTop, ∀ _ : Unit, f n x = 0 := by
+    refine TensorProduct.eventually_forall_apply_eq_zero_of_tmul (fun n (_ : Unit) ↦ f n) ?_ x
+    intro v w
+    obtain ⟨K, hK⟩ := hpure v w
+    exact (eventually_ge_atTop (K : ℤ)).mono fun n hn _ ↦ hK n hn
+  obtain ⟨K, hK⟩ := eventually_atTop.mp h
+  apply Function.bddBelow_support_of_eventually_mode_eq_zero (N := K)
   intro n hn
-  simpa only [neg_sub, sub_neg_eq_add, add_sub_cancel_left] using hK n hn
+  simpa only [neg_sub, sub_neg_eq_add, add_sub_cancel_left] using hK n hn ()
+
+variable {R V W : Type*} [CommRing R] [AddCommGroup V] [Module R V]
+  [AddCommGroup W] [Module R W]
 
 private theorem rTensor_bddBelow (F : VertexOperator R V) (x : V ⊗[R] W) :
     BddBelow (Function.support fun k : ℤ ↦ LinearMap.rTensor W (F[[-k - 1]]) x) := by

@@ -43,12 +43,14 @@ We prove internality by grouping the full tensor basis with
 `Module.Basis.spanImageFiber`. The coordinate formula above applies
 `Module.Basis.repr_decompose_apply` to the resulting homogeneous basis.
 
-The charged current mode of index `m` lowers total weight by `m`. Its zero-mode
-functional is independent of `q`. Compare Popov's `alphaLatGen_bigrad_mem` and
+The charged current mode `J m` lowers total weight by `m`. Its zero-mode functional
+is independent of `q`. Write `P n` for projection to total weight `n`. For any state `p`,
+`Module.Basis.coe_decompose_chargedMode` gives `P n (J m p) = J m (P (n + m) p)`.
+
+Compare Popov's `alphaLatGen_bigrad_mem` and
 `alphaLatGen_gradedField` in `VOA/Examples/LatticeGenGradedField.lean`, revision
 b38cd3d8adb991088a070cd1621d0fb2a6f0eee3 of Lean_VOA. The coefficient index there is
-`j = -m - 1`. Here we test all charge components and use `DirectSum.map_decompose_shift`
-to compute the projection of the result on an arbitrary input.
+`j = -m - 1`.
 -/
 
 public section
@@ -220,7 +222,8 @@ theorem chargedMode_mem_chargeWeightPiece (b : Module.Basis ι R H)
     exact b.modeOperator_mem_signedWeightPiece B m h hx
 
 /-- Only the input component of weight `n + m` contributes to the weight-`n` component
-after applying the charged mode of index `m`. -/
+after applying the charged mode of index `m`. Simplify before expanding `chargedMode`. -/
+@[simp↓]
 theorem coe_decompose_chargedMode (b : Module.Basis ι R H) (q : Λ → ℤ)
     (B : LinearMap.BilinForm R H) (χ : Λ →+ (H →ₗ[R] R)) (m : ℤ) (h : H)
     (p : ChargeCarrier R H Λ) (n : ℤ) :
@@ -229,12 +232,14 @@ theorem coe_decompose_chargedMode (b : Module.Basis ι R H) (q : Λ → ℤ)
       chargedMode B χ m h (DirectSum.decompose (b.chargeWeightPiece q) p (n + m)) := by
   have hproj := (DirectSum.map_decompose_shift (b.chargeWeightPiece q) (b.chargeWeightPiece q)
     (chargedMode B χ m h).toAddMonoidHom (· - m) sub_left_injective
-    (fun _ _ hp ↦ b.chargedMode_mem_chargeWeightPiece B χ m h hp) (n + m) p).symm
-  dsimp only at hproj
+    (fun _ _ hp ↦ by
+      simpa only [LinearMap.toAddMonoidHom_coe] using
+        b.chargedMode_mem_chargeWeightPiece B χ m h hp) (n + m) p).symm
+  simp only [LinearMap.toAddMonoidHom_coe] at hproj
   rwa [add_sub_cancel_right] at hproj
 
-/-- A mode above every occupied oscillator weight kills the state. In particular, a
-lower bound `d` for the energies of its occupied charges gives the cutoff `n - d`. -/
+/-- A charged mode kills a homogeneous state of total weight `n` if `m > n - q x` for
+every charge `x` with nonzero component. If `q x ≥ d` on these charges, `m > n - d` suffices. -/
 theorem chargedMode_eq_zero_of_mem_chargeWeightPiece (b : Module.Basis ι R H)
     (B : LinearMap.BilinForm R H) (χ : Λ →+ (H →ₗ[R] R)) (h : H)
     {q : Λ → ℤ} {m n : ℤ} {p : ChargeCarrier R H Λ} (hp : p ∈ b.chargeWeightPiece q n)
